@@ -12,7 +12,7 @@ from app.database import Base, engine
 from app import models
 
 app = FastAPI(
-    title="Meu Aluguel Fácil",
+    title="ImovelConta",
     version="0.1.0",
 )
 
@@ -35,6 +35,6 @@ def inicio(request: Request):
         request=request,
         name="index.html",
         context={
-        "titulo": "Meu Aluguel Fácil"
+        "titulo": "ImovelConta"
     },
     )
