@@ -1,3 +1,5 @@
+import re
+
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
@@ -11,3 +13,11 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
         return password_hasher.verify(senha_hash, senha)
     except VerifyMismatchError:
         return False
+
+
+# Letras minúsculas sem acento, números, ponto, hífen e sublinhado (3 a 30)
+PADRAO_LOGIN = re.compile(r"[a-z0-9._-]{3,30}")
+
+
+def login_valido(login: str) -> bool:
+    return PADRAO_LOGIN.fullmatch(login) is not None

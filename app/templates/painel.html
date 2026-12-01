@@ -1,51 +1,35 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
+{% extends "base.html" %}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% block titulo %}Painel | {% endblock %}
 
-    <title>Painel | {{ nome_sistema }}</title>
-</head>
-
-<body>
-
-    <h1>{{ nome_sistema }}</h1>
-
-    <p>
-        Olá, {{ usuario }}!
-    </p>
-
-    <h2>Seus apartamentos</h2>
-
-    {% if apartamentos %}
-
-        <ul>
-            {% for apartamento in apartamentos %}
-                <li>
-                    Apartamento {{ apartamento.numero }}
-                </li>
-            {% endfor %}
-        </ul>
-
-    {% else %}
-
-        <p>
-            Nenhum apartamento está vinculado a esta conta.
-        </p>
-
-    {% endif %}
-
-    <hr>
-
+{% block menu %}
+    <a href="/painel" class="ativo">Painel</a>
     {% if administrador %}
-        <p><a href="/admin">Área do administrador</a></p>
+        <a href="/admin">Administração</a>
     {% endif %}
+    <span class="separador"></span>
+    <a href="/logout">Sair</a>
+{% endblock %}
 
-    <a href="/logout">
-        Sair
-    </a>
+{% block conteudo %}
 
-</body>
+    <div class="cabecalho-pagina">
+        <h1>Olá, {{ usuario }}!</h1>
+        <p>Aqui estão as informações do seu apartamento.</p>
+    </div>
 
-</html>
+    <section class="cartao">
+        <h2>Seus apartamentos</h2>
+
+        {% if apartamentos %}
+            <ul class="lista-apartamentos">
+                {% for apartamento in apartamentos %}
+                    <li>Apartamento {{ apartamento.numero }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="vazio">Nenhum apartamento está vinculado a esta conta.</p>
+        {% endif %}
+    </section>
+
+{% endblock %}

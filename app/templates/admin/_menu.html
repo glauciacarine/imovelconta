@@ -1,0 +1,7 @@
+{% macro menu_admin(pagina_atual) %}
+    <a href="/painel">Painel</a>
+    <a href="/admin/apartamentos" {% if pagina_atual == "apartamentos" %}class="ativo"{% endif %}>Apartamentos</a>
+    <a href="/admin/inquilinas" {% if pagina_atual == "inquilinas" %}class="ativo"{% endif %}>Inquilinas</a>
+    <span class="separador"></span>
+    <a href="/logout">Sair</a>
+{% endmacro %}

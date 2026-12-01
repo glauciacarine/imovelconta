@@ -83,6 +83,13 @@ class Usuario(Base):
         unique=True
     )
 
+    # Nome de usuário opcional, para entrar sem digitar o e-mail
+    login: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+        unique=True
+    )
+
     senha_hash: Mapped[str] = mapped_column(
         String(255),
         nullable=False

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -31,15 +32,20 @@ def pagina_login(request: Request):
 @router.post("/login")
 def fazer_login(
     request: Request,
-    email: str = Form(...),
+    identificador: str = Form(...),
     senha: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    email = email.strip().lower()
-    usuario = db.query(Usuario).filter(Usuario.email == email).first()
+    # Aceita o e-mail ou o nome de usuário
+    identificador = identificador.strip().lower()
+    usuario = (
+        db.query(Usuario)
+        .filter(or_(Usuario.email == identificador, Usuario.login == identificador))
+        .first()
+    )
 
     if usuario is None or not verificar_senha(senha, usuario.senha_hash):
-        return _pagina_login_com_erro(request, "E-mail ou senha inválidos.", 401)
+        return _pagina_login_com_erro(request, "Usuário/e-mail ou senha inválidos.", 401)
 
     if not usuario.ativo:
         return _pagina_login_com_erro(request, "Usuário inativo.", 403)

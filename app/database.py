@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
 from app.config import DATABASE_URL
@@ -24,3 +24,14 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def atualizar_banco():
+    """Acrescenta colunas novas em bancos criados antes delas existirem."""
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("usuarios")}
+
+    if "login" not in colunas:
+        with engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE usuarios ADD COLUMN login VARCHAR(30)"))
+            conexao.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_usuarios_login ON usuarios (login)"
+            ))

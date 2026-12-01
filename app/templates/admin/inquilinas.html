@@ -1,85 +1,112 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inquilinas | {{ nome_sistema }}</title>
-</head>
-<body>
+{% extends "base.html" %}
+{% from "admin/_menu.html" import menu_admin %}
 
-    <h1>{{ nome_sistema }} – Administração</h1>
+{% block titulo %}Inquilinas | {% endblock %}
 
-    <p>
-        <a href="/painel">Painel</a> |
-        <a href="/admin/apartamentos">Apartamentos</a> |
-        <strong>Inquilinas</strong>
-    </p>
+{% block menu %}{{ menu_admin("inquilinas") }}{% endblock %}
 
-    <h2>Inquilinas</h2>
+{% block conteudo %}
 
-    <table border="1" cellpadding="6">
-        <tr>
-            <th>Nome</th>
-            <th>E-mail</th>
-            <th>Apartamento</th>
-            <th>Situação</th>
-            <th>Ação</th>
-        </tr>
-        {% for usuario in usuarios %}
-            <tr>
-                <td>
-                    {{ usuario.nome }}
-                    {% if usuario.administrador %}(administradora){% endif %}
-                </td>
-                <td>{{ usuario.email }}</td>
-                <td>{{ aptos_por_usuario.get(usuario.id, []) | join(", ") }}</td>
-                <td>{{ "Ativa" if usuario.ativo else "Inativa" }}</td>
-                <td>
-                    {% if not usuario.administrador %}
-                        <form method="post" action="/admin/inquilinas/{{ usuario.id }}/alternar">
-                            <button type="submit">
-                                {{ "Desativar" if usuario.ativo else "Reativar" }}
-                            </button>
-                        </form>
-                    {% endif %}
-                </td>
-            </tr>
-        {% endfor %}
-    </table>
+    <div class="cabecalho-pagina">
+        <h1>Inquilinas</h1>
+        <p>Cadastre quem pode acessar o sistema e vincule ao apartamento.</p>
+    </div>
 
-    <h2>Nova inquilina</h2>
+    <div class="grade">
 
-    {% if erro %}
-        <p style="color: red;">{{ erro }}</p>
-    {% endif %}
+        <section class="cartao">
+            <div class="tabela-rolagem">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Apto.</th>
+                            <th>Situação</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for usuario in usuarios %}
+                            <tr>
+                                <td>
+                                    <strong>{{ usuario.nome }}</strong>
+                                    {% if usuario.administrador %}
+                                        <span class="etiqueta etiqueta--neutra">Administradora</span>
+                                    {% endif %}
+                                    <div class="dica">
+                                        {{ usuario.email }}
+                                        {% if usuario.login %} · usuário: {{ usuario.login }}{% endif %}
+                                    </div>
+                                </td>
+                                <td>{{ aptos_por_usuario.get(usuario.id, []) | join(", ") }}</td>
+                                <td>
+                                    {% if usuario.ativo %}
+                                        <span class="etiqueta etiqueta--sucesso">Ativa</span>
+                                    {% else %}
+                                        <span class="etiqueta etiqueta--neutra">Inativa</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if not usuario.administrador %}
+                                        <form method="post" action="/admin/inquilinas/{{ usuario.id }}/alternar" class="em-linha">
+                                            {% if usuario.ativo %}
+                                                <button type="submit" class="botao botao--pequeno botao--perigo">Desativar</button>
+                                            {% else %}
+                                                <button type="submit" class="botao botao--pequeno botao--contorno">Reativar</button>
+                                            {% endif %}
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-    <form method="post" action="/admin/inquilinas">
-        <div>
-            <label for="nome">Nome</label>
-            <input type="text" id="nome" name="nome" required>
-        </div>
-        <br>
-        <div>
-            <label for="email">E-mail</label>
-            <input type="email" id="email" name="email" required>
-        </div>
-        <br>
-        <div>
-            <label for="senha">Senha inicial (mínimo 8 caracteres)</label>
-            <input type="text" id="senha" name="senha" minlength="8" required>
-        </div>
-        <br>
-        <div>
-            <label for="apartamento_id">Apartamento</label>
-            <select id="apartamento_id" name="apartamento_id" required>
-                {% for apartamento in apartamentos %}
-                    <option value="{{ apartamento.id }}">{{ apartamento.numero }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <br>
-        <button type="submit">Cadastrar</button>
-    </form>
+        <section class="cartao">
+            <h2>Nova inquilina</h2>
 
-</body>
-</html>
+            {% if erro %}
+                <div class="aviso aviso--erro">{{ erro }}</div>
+            {% endif %}
+
+            <form method="post" action="/admin/inquilinas">
+                <div class="campo">
+                    <label for="nome">Nome</label>
+                    <input type="text" id="nome" name="nome" required>
+                </div>
+
+                <div class="campo">
+                    <label for="email">E-mail</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+
+                <div class="campo">
+                    <label for="login">Usuário</label>
+                    <input type="text" id="login" name="login" autocapitalize="none" spellcheck="false" pattern="[a-z0-9._\-]{3,30}">
+                    <div class="dica">Opcional. Para entrar sem digitar o e-mail. Ex.: ana.souza</div>
+                </div>
+
+                <div class="campo">
+                    <label for="senha">Senha inicial</label>
+                    <input type="text" id="senha" name="senha" minlength="8" required>
+                    <div class="dica">Mínimo de 8 caracteres. Passe para a inquilina.</div>
+                </div>
+
+                <div class="campo">
+                    <label for="apartamento_id">Apartamento</label>
+                    <select id="apartamento_id" name="apartamento_id" required>
+                        {% for apartamento in apartamentos %}
+                            <option value="{{ apartamento.id }}">{{ apartamento.numero }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit" class="botao botao--largo">Cadastrar</button>
+            </form>
+        </section>
+
+    </div>
+
+{% endblock %}

@@ -1,35 +1,41 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% extends "base.html" %}
 
-    <title>{{ nome_sistema }}</title>
-</head>
+{% block menu %}
+    <a href="/login">Entrar</a>
+{% endblock %}
 
-<body>
+{% block conteudo %}
 
-    <h1>{{ nome_sistema }}</h1>
+    <section class="destaque">
+        <h1>Suas contas do apartamento, num só lugar</h1>
+        <p>
+            Consulte as contas de energia, acompanhe os vencimentos
+            e baixe as faturas sempre que precisar.
+        </p>
+        <a href="/login" class="botao">Entrar no sistema</a>
+    </section>
 
-    <p>
-        Bem-vindo(a) ao sistema de gerenciamento de contas dos apartamentos.
-    </p>
+    {#<section class="recursos">
+        <div class="recurso">
+            <div class="recurso__icone">⚡</div>
+            <h3>Conta de energia</h3>
+            <p>Valor e situação da conta da RGE de cada mês.</p>
+        </div>
+        <div class="recurso">
+            <div class="recurso__icone">📅</div>
+            <h3>Vencimentos</h3>
+            <p>Saiba quando cada conta vence e o que está em aberto.</p>
+        </div>
+        <div class="recurso">
+            <div class="recurso__icone">📄</div>
+            <h3>Faturas em PDF</h3>
+            <p>Abra ou baixe a fatura original a qualquer momento.</p>
+        </div>
+        <div class="recurso">
+            <div class="recurso__icone">🗂️</div>
+            <h3>Histórico</h3>
+            <p>Todas as contas anteriores ficam guardadas.</p>
+        </div>
+    </section>#}
 
-    <hr>
-
-    <h2>O que você poderá consultar</h2>
-
-    <ul>
-        <li>Conta de energia RGE</li>
-        <li>Vencimento da conta</li>
-        <li>Valor da conta</li>
-        <li>PDF da fatura</li>
-        <li>Histórico das contas</li>
-    </ul>
-
-    <a href="/login">
-        <button type="button">Entrar</button>
-    </a>
-
-</body>
-</html>
+{% endblock %}

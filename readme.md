@@ -69,3 +69,10 @@ app/
 ├── routes/          # rotas (login, painel)
 └── templates/       # páginas HTML
 ```
+## Scripts úteis
+
+```powershell
+python -m app.criar_admin       # cria uma administradora
+python -m app.redefinir_senha   # troca a senha de alguém
+python -m app.definir_usuario   # define o nome de usuário para entrar sem e-mail
+```
