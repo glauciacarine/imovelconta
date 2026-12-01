@@ -1,7 +1,8 @@
-fastapi
-uvicorn[standard]
-jinja2
-sqlalchemy
-argon2-cffi
-python-multipart
-itsdangerous
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+jinja2==3.1.6
+sqlalchemy==2.1.9
+argon2-cffi==25.1.0
+python-multipart==0.0.34
+itsdangerous==2.2.0
+python-dotenv==1.2.4

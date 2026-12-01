@@ -1,64 +1,35 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
-from app.models import Usuario, UsuarioApartamento, Apartamento
+from app.database import get_db
+from app.models import Apartamento, Usuario, UsuarioApartamento
+from app.templating import templates
 
 router = APIRouter()
 
-templates = Jinja2Templates(
-    directory="app/templates"
-)
 
 @router.get("/painel")
-def painel(request: Request):
-
+def painel(request: Request, db: Session = Depends(get_db)):
     usuario_id = request.session.get("usuario_id")
-
     if usuario_id is None:
-        return RedirectResponse(
-            url="/login",
-            status_code=303
-        )
+        return RedirectResponse(url="/login", status_code=303)
 
-    db = SessionLocal()
+    usuario = db.get(Usuario, usuario_id)
+    if usuario is None or not usuario.ativo:
+        request.session.clear()
+        return RedirectResponse(url="/login", status_code=303)
 
-    try:
-        usuario = db.query(Usuario).filter(
-            Usuario.id == usuario_id
-        ).first()
+    apartamentos = (
+        db.query(Apartamento)
+        .join(UsuarioApartamento, UsuarioApartamento.apartamento_id == Apartamento.id)
+        .filter(UsuarioApartamento.usuario_id == usuario.id)
+        .order_by(Apartamento.numero)
+        .all()
+    )
 
-        if usuario is None or not usuario.ativo:
-            request.session.clear()
-
-            return RedirectResponse(
-                url="/login",
-                status_code=303
-            )
-
-        vinculos = db.query(UsuarioApartamento).filter(
-            UsuarioApartamento.usuario_id == usuario.id
-        ).all()
-
-        apartamentos = []
-
-        for vinculo in vinculos:
-            apartamento = db.query(Apartamento).filter(
-                Apartamento.id == vinculo.apartamento_id
-            ).first()
-
-            if apartamento is not None:
-                apartamentos.append(apartamento)
-
-        return templates.TemplateResponse(
-            request=request,
-            name="painel.html",
-            context={
-                "usuario": usuario.nome,
-                "apartamentos": apartamentos
-            }
-        )
-
-    finally:
-        db.close()
+    return templates.TemplateResponse(
+        request=request,
+        name="painel.html",
+        context={"usuario": usuario.nome, "apartamentos": apartamentos},
+    )

@@ -1,17 +1,22 @@
-from fastapi import APIRouter, Form, Request
-from fastapi.templating import Jinja2Templates
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from app.database import get_db
 from app.models import Usuario
 from app.security import verificar_senha
-
+from app.templating import templates
 
 router = APIRouter()
 
-templates = Jinja2Templates(
-    directory="app/templates"
-)
+
+def _pagina_login_com_erro(request: Request, mensagem: str, status: int):
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"erro": mensagem},
+        status_code=status,
+    )
 
 
 @router.get("/login")
@@ -19,73 +24,31 @@ def pagina_login(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="login.html",
-        context={
-            "erro": None
-        }
+        context={"erro": None},
     )
+
 
 @router.post("/login")
 def fazer_login(
     request: Request,
     email: str = Form(...),
-    senha: str = Form(...)
+    senha: str = Form(...),
+    db: Session = Depends(get_db),
 ):
-    db = SessionLocal()
+    email = email.strip().lower()
+    usuario = db.query(Usuario).filter(Usuario.email == email).first()
 
-    try:
-        usuario = db.query(Usuario).filter(
-            Usuario.email == email
-        ).first()
+    if usuario is None or not verificar_senha(senha, usuario.senha_hash):
+        return _pagina_login_com_erro(request, "E-mail ou senha inválidos.", 401)
 
-        if usuario is None:
-            return templates.TemplateResponse(
-                request=request,
-                name="login.html",
-                context={
-                    "erro": "E-mail ou senha inválidos."
-                },
-                status_code=401
-            )
+    if not usuario.ativo:
+        return _pagina_login_com_erro(request, "Usuário inativo.", 403)
 
-        if not verificar_senha(
-            senha,
-            usuario.senha_hash
-        ):
-            return templates.TemplateResponse(
-                request=request,
-                name="login.html",
-                context={
-                    "erro": "E-mail ou senha inválidos."
-                },
-                status_code=401
-            )
+    request.session["usuario_id"] = usuario.id
+    return RedirectResponse(url="/painel", status_code=303)
 
-        if not usuario.ativo:
-            return templates.TemplateResponse(
-                request=request,
-                name="login.html",
-                context={
-                    "erro": "Usuário inativo."
-                },
-                status_code=403
-            )
-
-        request.session["usuario_id"] = usuario.id
-
-        return RedirectResponse(
-            url="/painel",
-            status_code=303
-        )
-
-    finally:
-        db.close()
 
 @router.get("/logout")
 def logout(request: Request):
-
     request.session.clear()
-
-    return RedirectResponse(
-        url="/login",
-        status_code=303
-    )
+    return RedirectResponse(url="/login", status_code=303)

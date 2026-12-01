@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import String, Boolean, ForeignKey, Date, UniqueConstraint
+from sqlalchemy import String, Boolean, ForeignKey, Date
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
