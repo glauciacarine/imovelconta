@@ -31,5 +31,9 @@ def painel(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request=request,
         name="painel.html",
-        context={"usuario": usuario.nome, "apartamentos": apartamentos},
+        context={
+            "usuario": usuario.nome,
+            "apartamentos": apartamentos,
+            "administrador": usuario.administrador,
+        },
     )

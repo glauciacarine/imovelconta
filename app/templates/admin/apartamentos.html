@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apartamentos | {{ nome_sistema }}</title>
+</head>
+<body>
+
+    <h1>{{ nome_sistema }} – Administração</h1>
+
+    <p>
+        <a href="/painel">Voltar ao painel</a>
+    </p>
+
+    <h2>Apartamentos</h2>
+
+    {% if apartamentos %}
+        <table border="1" cellpadding="6">
+            <tr>
+                <th>Número</th>
+                <th>Descrição</th>
+                <th>Ativo</th>
+            </tr>
+            {% for apartamento in apartamentos %}
+                <tr>
+                    <td>{{ apartamento.numero }}</td>
+                    <td>{{ apartamento.descricao or "" }}</td>
+                    <td>{{ "Sim" if apartamento.ativo else "Não" }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>Nenhum apartamento cadastrado.</p>
+    {% endif %}
+
+    <h2>Novo apartamento</h2>
+
+    {% if erro %}
+        <p style="color: red;">{{ erro }}</p>
+    {% endif %}
+
+    <form method="post" action="/admin/apartamentos">
+        <div>
+            <label for="numero">Número</label>
+            <input type="text" id="numero" name="numero" required>
+        </div>
+        <br>
+        <div>
+            <label for="descricao">Descrição (opcional)</label>
+            <input type="text" id="descricao" name="descricao">
+        </div>
+        <br>
+        <button type="submit">Cadastrar</button>
+    </form>
+
+</body>
+</html>
