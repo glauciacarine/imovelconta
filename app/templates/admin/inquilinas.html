@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inquilinas | {{ nome_sistema }}</title>
+</head>
+<body>
+
+    <h1>{{ nome_sistema }} – Administração</h1>
+
+    <p>
+        <a href="/painel">Painel</a> |
+        <a href="/admin/apartamentos">Apartamentos</a> |
+        <strong>Inquilinas</strong>
+    </p>
+
+    <h2>Inquilinas</h2>
+
+    <table border="1" cellpadding="6">
+        <tr>
+            <th>Nome</th>
+            <th>E-mail</th>
+            <th>Apartamento</th>
+            <th>Situação</th>
+            <th>Ação</th>
+        </tr>
+        {% for usuario in usuarios %}
+            <tr>
+                <td>
+                    {{ usuario.nome }}
+                    {% if usuario.administrador %}(administradora){% endif %}
+                </td>
+                <td>{{ usuario.email }}</td>
+                <td>{{ aptos_por_usuario.get(usuario.id, []) | join(", ") }}</td>
+                <td>{{ "Ativa" if usuario.ativo else "Inativa" }}</td>
+                <td>
+                    {% if not usuario.administrador %}
+                        <form method="post" action="/admin/inquilinas/{{ usuario.id }}/alternar">
+                            <button type="submit">
+                                {{ "Desativar" if usuario.ativo else "Reativar" }}
+                            </button>
+                        </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+    </table>
+
+    <h2>Nova inquilina</h2>
+
+    {% if erro %}
+        <p style="color: red;">{{ erro }}</p>
+    {% endif %}
+
+    <form method="post" action="/admin/inquilinas">
+        <div>
+            <label for="nome">Nome</label>
+            <input type="text" id="nome" name="nome" required>
+        </div>
+        <br>
+        <div>
+            <label for="email">E-mail</label>
+            <input type="email" id="email" name="email" required>
+        </div>
+        <br>
+        <div>
+            <label for="senha">Senha inicial (mínimo 8 caracteres)</label>
+            <input type="text" id="senha" name="senha" minlength="8" required>
+        </div>
+        <br>
+        <div>
+            <label for="apartamento_id">Apartamento</label>
+            <select id="apartamento_id" name="apartamento_id" required>
+                {% for apartamento in apartamentos %}
+                    <option value="{{ apartamento.id }}">{{ apartamento.numero }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <br>
+        <button type="submit">Cadastrar</button>
+    </form>
+
+</body>
+</html>
