@@ -1,8 +1,8 @@
 import unicodedata
 from datetime import date
 
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Body, Depends, Form, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -52,12 +52,23 @@ def _instalacao_em_uso(db: Session, instalacao: str, ignorar_id: int | None = No
 
 # ---------- Ordenação das tabelas ----------
 
-def _ler_ordem(request: Request, permitidas: set[str], padrao: str) -> tuple[str, str]:
-    """Lê ?ordem=...&dir=... do endereço. Devolve (ordem, direção)."""
-    ordem = request.query_params.get("ordem", padrao)
+def _ler_ordem(request: Request, pagina: str, permitidas: set[str], padrao: str) -> tuple[str, str]:
+    """Descobre a ordenação da tabela. Devolve (ordem, direção).
+
+    Se o endereço trouxer ?ordem=...&dir=..., usa e guarda na sessão.
+    Se não trouxer, usa a última ordenação guardada para esta página.
+    """
+    chave = f"ordem_{pagina}"
+    salva = request.session.get(chave) or {}
+
+    ordem = request.query_params.get("ordem") or salva.get("ordem") or padrao
     if ordem not in permitidas:
         ordem = padrao
-    direcao = "desc" if request.query_params.get("dir") == "desc" else "asc"
+
+    direcao = request.query_params.get("dir") or salva.get("dir")
+    direcao = "desc" if direcao == "desc" else "asc"
+
+    request.session[chave] = {"ordem": ordem, "dir": direcao}
     return ordem, direcao
 
 
@@ -99,7 +110,7 @@ def _pagina_apartamentos(request: Request, db: Session, erro: str | None = None)
         "instalacao": lambda a: _chave_numero(a.instalacao_rge) if a.instalacao_rge else None,
         "situacao": lambda a: 0 if a.ativo else 1,  # ativos primeiro
     }
-    ordem, direcao = _ler_ordem(request, set(colunas), padrao="numero")
+    ordem, direcao = _ler_ordem(request, "apartamentos", set(colunas), padrao="numero")
     apartamentos = _ordenar(
         db.query(Apartamento).all(),
         colunas[ordem],
@@ -173,8 +184,9 @@ def _pagina_editar_apartamento(request: Request, apartamento: Apartamento, erro:
         "tipo": lambda i: _chave_texto(i.tipo_nome),
         "detalhes": lambda i: _texto_ou_vazio(i.descricao),
         "entrega": lambda i: i.data_entrega,
+        "quantidade": lambda i: i.quantidade,
     }
-    ordem, direcao = _ler_ordem(request, set(colunas), padrao="item")
+    ordem, direcao = _ler_ordem(request, "itens", set(colunas), padrao="item")
     itens = _ordenar(list(apartamento.itens), colunas[ordem], direcao, desempate=lambda i: _chave_texto(i.nome))
 
     return templates.TemplateResponse(
@@ -317,6 +329,7 @@ def adicionar_item(
     descricao: str = Form(""),
     numero_serie: str = Form(""),
     data_entrega: str = Form(""),
+    quantidade: str = Form("1"),
     admin: Usuario = Depends(administrador),
     db: Session = Depends(get_db),
 ):
@@ -330,6 +343,10 @@ def adicionar_item(
 
     if tipo not in TIPOS_ITEM:
         tipo = "outro"
+
+    quantidade = quantidade.strip() or "1"
+    if not quantidade.isdigit() or not 1 <= int(quantidade) <= 999:
+        return _pagina_editar_apartamento(request, apartamento, "A quantidade deve ser um número inteiro (de 1 a 999).")
 
     entrega = None
     if data_entrega.strip():
@@ -345,6 +362,7 @@ def adicionar_item(
         descricao=descricao.strip() or None,
         numero_serie=numero_serie.strip() or None,
         data_entrega=entrega,
+        quantidade=int(quantidade),
     ))
     db.commit()
 
@@ -469,7 +487,7 @@ def _pagina_moradores(request: Request, db: Session, erro: str | None = None):
         "apartamento": chave_apartamento,
         "situacao": lambda u: 0 if u.ativo else 1,  # ativos primeiro
     }
-    ordem, direcao = _ler_ordem(request, set(colunas), padrao="nome")
+    ordem, direcao = _ler_ordem(request, "moradores", set(colunas), padrao="nome")
     usuarios = _ordenar(usuarios, colunas[ordem], direcao, desempate=lambda u: _chave_texto(u.nome))
 
     return templates.TemplateResponse(
@@ -761,7 +779,7 @@ def _ler_aviso(db: Session, titulo: str, texto: str, apartamento_id: str):
 
 
 def _pagina_avisos(request: Request, db: Session, erro: str | None = None, editando: Aviso | None = None):
-    avisos = db.query(Aviso).order_by(Aviso.criado_em.desc(), Aviso.id.desc()).all()
+    avisos = db.query(Aviso).order_by(Aviso.posicao, Aviso.id.desc()).all()
     apartamentos = sorted(db.query(Apartamento).all(), key=lambda a: _chave_numero(a.numero))
     return templates.TemplateResponse(
         request=request,
@@ -795,7 +813,9 @@ def criar_aviso(
     if erro:
         return _pagina_avisos(request, db, erro)
 
-    db.add(Aviso(titulo=titulo, texto=texto, apartamento_id=destino, visivel=True))
+    # Aviso novo entra no topo da lista
+    menor = min((a.posicao for a in db.query(Aviso).all()), default=1)
+    db.add(Aviso(titulo=titulo, texto=texto, apartamento_id=destino, visivel=True, posicao=menor - 1))
     db.commit()
     return RedirectResponse(url="/admin/avisos", status_code=303)
 
@@ -848,5 +868,50 @@ def excluir_aviso(
     if aviso is not None:
         db.delete(aviso)
         db.commit()
+    return RedirectResponse(url="/admin/avisos", status_code=303)
+
+
+def _avisos_em_ordem(db: Session) -> list[Aviso]:
+    return db.query(Aviso).order_by(Aviso.posicao, Aviso.id.desc()).all()
+
+
+def _renumerar(avisos: list[Aviso]):
+    """Grava a ordem da lista como 0, 1, 2..."""
+    for posicao, aviso in enumerate(avisos):
+        aviso.posicao = posicao
+
+
+@router.post("/avisos/ordem")
+def reordenar_avisos(
+    ids: list[int] = Body(..., embed=True),
+    admin: Usuario = Depends(administrador),
+    db: Session = Depends(get_db),
+):
+    """Recebe a nova ordem depois de arrastar: {"ids": [3, 1, 2]}."""
+    avisos = {a.id: a for a in db.query(Aviso).all()}
+    em_ordem = [avisos[i] for i in ids if i in avisos]
+    # Algum aviso que não veio na lista (ex.: criado em outra aba) vai para o fim
+    em_ordem += [a for a in _avisos_em_ordem(db) if a.id not in ids]
+    _renumerar(em_ordem)
+    db.commit()
+    return JSONResponse({"ok": True})
+
+
+@router.post("/avisos/{aviso_id}/mover")
+def mover_aviso(
+    aviso_id: int,
+    direcao: str = Form(...),
+    admin: Usuario = Depends(administrador),
+    db: Session = Depends(get_db),
+):
+    """Botões ↑ e ↓: troca o aviso de lugar com o vizinho."""
+    avisos = _avisos_em_ordem(db)
+    indice = next((i for i, a in enumerate(avisos) if a.id == aviso_id), None)
+    if indice is not None:
+        vizinho = indice - 1 if direcao == "cima" else indice + 1
+        if 0 <= vizinho < len(avisos):
+            avisos[indice], avisos[vizinho] = avisos[vizinho], avisos[indice]
+            _renumerar(avisos)
+            db.commit()
     return RedirectResponse(url="/admin/avisos", status_code=303)
 

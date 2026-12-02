@@ -69,6 +69,7 @@
                 <table>
                     <thead>
                         <tr>
+                            <th>{{ coluna("Qtd.", "quantidade", ordem, direcao, "itens") }}</th>
                             <th>{{ coluna("Item", "item", ordem, direcao, "itens") }}</th>
                             <th>{{ coluna("Tipo", "tipo", ordem, direcao, "itens") }}</th>
                             <th>{{ coluna("Detalhes", "detalhes", ordem, direcao, "itens") }}</th>
@@ -79,6 +80,7 @@
                     <tbody>
                         {% for item in itens %}
                             <tr>
+                                <td>{{ item.quantidade }}</td>
                                 <td><strong>{{ item.nome }}</strong></td>
                                 <td>{{ item.tipo_nome }}</td>
                                 <td>
@@ -109,6 +111,10 @@
 
         <form method="post" action="/admin/apartamentos/{{ apartamento.id }}/itens" class="form-item">
             <div class="linha-campos">
+                <div class="campo">
+                    <label for="item_quantidade">Qtd.</label>
+                    <input type="number" id="item_quantidade" name="quantidade" value="1" min="1" max="999">
+                </div>
                 <div class="campo campo--largo">
                     <label for="item_nome">Item</label>
                     <input type="text" id="item_nome" name="nome" placeholder="Ex.: Geladeira" required>

@@ -30,7 +30,7 @@ def painel(
         db.query(Aviso)
         .filter(Aviso.visivel == True)  # noqa: E712
         .filter(or_(Aviso.apartamento_id.is_(None), Aviso.apartamento_id.in_(ids_apartamentos)))
-        .order_by(Aviso.criado_em.desc(), Aviso.id.desc())
+        .order_by(Aviso.posicao, Aviso.id.desc())
         .all()
     )
 

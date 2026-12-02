@@ -9,16 +9,19 @@
 
     <div class="cabecalho-pagina">
         <h1>Avisos</h1>
-        <p>Os avisos visíveis aparecem no topo do painel dos moradores(as).</p>
+        <p>Os avisos visíveis aparecem no painel dos moradores(as), nesta mesma ordem. Arraste pela alça ⋮⋮ ou use as setas para mudar a ordem.</p>
     </div>
 
     <div class="grade">
 
         <section class="cartao">
             {% if avisos %}
+                <div id="lista-avisos">
                 {% for aviso in avisos %}
-                    <article class="aviso-admin{% if not aviso.visivel %} aviso-admin--oculto{% endif %}">
+                    <article class="aviso-admin{% if not aviso.visivel %} aviso-admin--oculto{% endif %}"
+                             draggable="true" data-id="{{ aviso.id }}">
                         <div class="aviso-admin__topo">
+                            <span class="alca" title="Arraste para mudar a ordem" aria-hidden="true">⋮⋮</span>
                             <div>
                                 <strong>{{ aviso.titulo }}</strong>
                                 {% if aviso.visivel %}
@@ -32,6 +35,16 @@
                                 </div>
                             </div>
                             <div class="acoes">
+                                <form method="post" action="/admin/avisos/{{ aviso.id }}/mover" class="em-linha">
+                                    <input type="hidden" name="direcao" value="cima">
+                                    <button type="submit" class="botao-icone" title="Subir" aria-label="Subir aviso"
+                                            {% if loop.first %}disabled{% endif %}>↑</button>
+                                </form>
+                                <form method="post" action="/admin/avisos/{{ aviso.id }}/mover" class="em-linha">
+                                    <input type="hidden" name="direcao" value="baixo">
+                                    <button type="submit" class="botao-icone" title="Descer" aria-label="Descer aviso"
+                                            {% if loop.last %}disabled{% endif %}>↓</button>
+                                </form>
                                 <a href="/admin/avisos?editar={{ aviso.id }}" class="botao-icone" title="Editar" aria-label="Editar aviso">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                                 </a>
@@ -51,6 +64,8 @@
                         <div class="aviso-mural__texto aviso-admin__texto">{{ aviso.texto }}</div>
                     </article>
                 {% endfor %}
+                </div>
+                <p class="dica" id="aviso-ordem-salva" hidden>Ordem salva.</p>
             {% else %}
                 <p class="vazio">Nenhum aviso cadastrado.</p>
             {% endif %}
@@ -101,5 +116,49 @@
         </section>
 
     </div>
+
+    <script>
+        // Arrastar e soltar os avisos para mudar a ordem
+        (function () {
+            const lista = document.getElementById("lista-avisos");
+            if (!lista) return;
+            let arrastando = null;
+
+            lista.addEventListener("dragstart", (e) => {
+                arrastando = e.target.closest(".aviso-admin");
+                if (!arrastando) return;
+                arrastando.classList.add("aviso-admin--arrastando");
+                e.dataTransfer.effectAllowed = "move";
+            });
+
+            lista.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                const alvo = e.target.closest(".aviso-admin");
+                if (!arrastando || !alvo || alvo === arrastando) return;
+                const caixa = alvo.getBoundingClientRect();
+                const depois = e.clientY > caixa.top + caixa.height / 2;
+                lista.insertBefore(arrastando, depois ? alvo.nextSibling : alvo);
+            });
+
+            lista.addEventListener("dragend", () => {
+                if (!arrastando) return;
+                arrastando.classList.remove("aviso-admin--arrastando");
+                arrastando = null;
+                const ids = [...lista.querySelectorAll(".aviso-admin")].map((el) => Number(el.dataset.id));
+                fetch("/admin/avisos/ordem", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ids }),
+                }).then((resposta) => {
+                    if (resposta.ok) {
+                        // Recarrega para atualizar as setas ↑ ↓
+                        window.location.reload();
+                    } else {
+                        alert("Não foi possível salvar a nova ordem. Recarregue a página e tente de novo.");
+                    }
+                });
+            });
+        })();
+    </script>
 
 {% endblock %}

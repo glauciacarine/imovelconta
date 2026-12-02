@@ -11,7 +11,8 @@ def usuario_logado(request: Request, db: Session = Depends(get_db)) -> Usuario:
     usuario = db.get(Usuario, usuario_id) if usuario_id else None
 
     if usuario is None or not usuario.ativo:
-        request.session.clear()
+        # Tira só o login; as ordenações das tabelas continuam guardadas
+        request.session.pop("usuario_id", None)
         raise HTTPException(status_code=303, headers={"Location": "/login"})
 
     return usuario

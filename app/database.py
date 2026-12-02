@@ -80,3 +80,27 @@ def atualizar_banco():
     if "principal" not in colunas:
         with engine.begin() as conexao:
             conexao.execute(text("ALTER TABLE usuarios ADD COLUMN principal BOOLEAN DEFAULT 0"))
+
+    # Quantidade nos itens emprestados (ex.: 2 cópias de chave)
+    if "itens_emprestados" in inspect(engine).get_table_names():
+        colunas = {coluna["name"] for coluna in inspect(engine).get_columns("itens_emprestados")}
+        if "quantidade" not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text("ALTER TABLE itens_emprestados ADD COLUMN quantidade INTEGER NOT NULL DEFAULT 1"))
+
+    # Ordem dos avisos (para poder arrastar). Na primeira vez, mantém a ordem
+    # que já existia: mais recentes primeiro.
+    if "avisos" in inspect(engine).get_table_names():
+        colunas = {coluna["name"] for coluna in inspect(engine).get_columns("avisos")}
+        if "posicao" not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text("ALTER TABLE avisos ADD COLUMN posicao INTEGER NOT NULL DEFAULT 0"))
+                ids = [linha[0] for linha in conexao.execute(
+                    text("SELECT id FROM avisos ORDER BY criado_em DESC, id DESC")
+                )]
+                for posicao, aviso_id in enumerate(ids):
+                    conexao.execute(
+                        text("UPDATE avisos SET posicao = :p WHERE id = :i"),
+                        {"p": posicao, "i": aviso_id},
+                    )
+

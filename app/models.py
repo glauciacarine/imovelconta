@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import String, Boolean, ForeignKey, Date, Float
+from sqlalchemy import String, Boolean, ForeignKey, Date, Float, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -173,6 +173,9 @@ TIPOS_ITEM = {
     "movel": "Móvel",
     "eletrodomestico": "Eletrodoméstico",
     "modem": "Modem / internet",
+    "chave": "Cópia de chave",
+    "controle": "Controle de portão",
+    "lampada": "Lâmpada",
     "outro": "Outro",
 }
 
@@ -188,6 +191,7 @@ class ItemEmprestado(Base):
     descricao: Mapped[str | None] = mapped_column(String(200), nullable=True)
     numero_serie: Mapped[str | None] = mapped_column(String(60), nullable=True)
     data_entrega: Mapped[date | None] = mapped_column(Date, nullable=True)
+    quantidade: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     apartamento: Mapped["Apartamento"] = relationship(back_populates="itens")
 
@@ -209,6 +213,9 @@ class Aviso(Base):
 
     visivel: Mapped[bool] = mapped_column(Boolean, default=True)
     criado_em: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
+
+    # Ordem de exibição (menor = mais acima). A administradora muda arrastando.
+    posicao: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     apartamento: Mapped["Apartamento"] = relationship()
 

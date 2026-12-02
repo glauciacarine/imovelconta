@@ -56,5 +56,8 @@ def fazer_login(
 
 @router.get("/logout")
 def logout(request: Request):
+    # Guarda as ordenações escolhidas nas tabelas, para continuarem iguais no próximo acesso
+    ordenacoes = {k: v for k, v in request.session.items() if k.startswith("ordem_")}
     request.session.clear()
+    request.session.update(ordenacoes)
     return RedirectResponse(url="/login", status_code=303)

@@ -18,6 +18,7 @@
         <p>Aqui estão as informações do seu apartamento.</p>
     </div>
 
+
     <section class="cartao">
         <h2>Seus apartamentos</h2>
 
@@ -42,7 +43,7 @@
                 <ul class="lista-itens">
                     {% for item in apartamento.itens %}
                         <li>
-                            <strong>{{ item.nome }}</strong>
+                            <strong>{% if item.quantidade and item.quantidade > 1 %}{{ item.quantidade }}× {% endif %}{{ item.nome }}</strong>
                             <span class="dica">{{ item.tipo_nome }}{% if item.descricao %} · {{ item.descricao }}{% endif %}{% if item.numero_serie %} · Nº de série {{ item.numero_serie }}{% endif %}</span>
                         </li>
                     {% endfor %}
@@ -94,5 +95,5 @@
             <div class="aviso-mural__texto">{{ aviso.texto }}</div>
         </section>
     {% endfor %}
-        
+
 {% endblock %}

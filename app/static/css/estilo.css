@@ -384,6 +384,18 @@ textarea { resize: vertical; line-height: 1.5; }
     color: var(--cor-texto-suave);
 }
 .aviso-admin--oculto { opacity: 0.6; }
+.aviso-admin__topo .alca {
+    cursor: grab;
+    color: var(--cor-texto-suave);
+    font-size: 1.1rem;
+    line-height: 1.2;
+    padding: 0 4px;
+    user-select: none;
+}
+.aviso-admin__topo > div:first-of-type { flex: 1; }
+.aviso-admin--arrastando { opacity: 0.4; background: var(--cor-primaria-clara); }
+.botao-icone:disabled { opacity: 0.35; cursor: default; }
+.botao-icone:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); background: #fff; }
 
 /* ---------- Página inicial ---------- */
 
