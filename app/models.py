@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import String, Boolean, ForeignKey, Date
+from sqlalchemy import String, Boolean, ForeignKey, Date, Float
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -23,6 +23,20 @@ class Apartamento(Base):
         nullable=True
     )
 
+    # Quantas pessoas moram no apartamento (usado na divisão da água).
+    # Aceita frações: quem fica metade do mês conta como 0,5.
+    qtd_moradores: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    # Número da instalação na RGE (identifica o relógio de luz)
+    instalacao_rge: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+        unique=True
+    )
+
     ativo: Mapped[bool] = mapped_column(
         Boolean,
         default=True
@@ -30,6 +44,11 @@ class Apartamento(Base):
 
     moradores: Mapped[list["Morador"]] = relationship(
         back_populates="apartamento"
+    )
+
+    itens: Mapped[list["ItemEmprestado"]] = relationship(
+        back_populates="apartamento",
+        order_by="ItemEmprestado.nome",
     )
 
 class Morador(Base):
@@ -77,9 +96,9 @@ class Usuario(Base):
         nullable=False
     )
 
-    email: Mapped[str] = mapped_column(
+    email: Mapped[str | None] = mapped_column(
         String(150),
-        nullable=False,
+        nullable=True,
         unique=True
     )
 
@@ -105,6 +124,12 @@ class Usuario(Base):
         default=False
     )
 
+    # Morador(a) responsável pelo apartamento (um por apartamento)
+    principal: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False
+    )
+
 class UsuarioApartamento(Base):
     __tablename__ = "usuarios_apartamentos"
 
@@ -117,3 +142,73 @@ class UsuarioApartamento(Base):
         ForeignKey("apartamentos.id"),
         primary_key=True
         )
+
+
+class Predio(Base):
+    """Dados do prédio (uma linha só). O endereço é o mesmo para todos os apartamentos."""
+    __tablename__ = "predio"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    logradouro: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    numero: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    bairro: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    cidade: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    uf: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    cep: Mapped[str | None] = mapped_column(String(8), nullable=True)
+
+    @property
+    def cep_formatado(self) -> str:
+        if self.cep and len(self.cep) == 8:
+            return f"{self.cep[:5]}-{self.cep[5:]}"
+        return self.cep or ""
+
+    @property
+    def preenchido(self) -> bool:
+        return bool(self.logradouro and self.cidade)
+
+
+# Tipos de item emprestado: código guardado no banco -> nome mostrado na tela
+TIPOS_ITEM = {
+    "movel": "Móvel",
+    "eletrodomestico": "Eletrodoméstico",
+    "modem": "Modem / internet",
+    "outro": "Outro",
+}
+
+
+class ItemEmprestado(Base):
+    """Móvel, eletrodoméstico, modem etc. emprestado para um apartamento."""
+    __tablename__ = "itens_emprestados"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)
+    tipo: Mapped[str] = mapped_column(String(20), nullable=False, default="outro")
+    descricao: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    numero_serie: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    data_entrega: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    apartamento: Mapped["Apartamento"] = relationship(back_populates="itens")
+
+    @property
+    def tipo_nome(self) -> str:
+        return TIPOS_ITEM.get(self.tipo, "Outro")
+
+
+class Aviso(Base):
+    """Aviso mostrado no topo do painel dos moradores(as)."""
+    __tablename__ = "avisos"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    titulo: Mapped[str] = mapped_column(String(150), nullable=False)
+    texto: Mapped[str] = mapped_column(String(5000), nullable=False)
+
+    # Vazio = aviso para todos os apartamentos
+    apartamento_id: Mapped[int | None] = mapped_column(ForeignKey("apartamentos.id"), nullable=True)
+
+    visivel: Mapped[bool] = mapped_column(Boolean, default=True)
+    criado_em: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
+
+    apartamento: Mapped["Apartamento"] = relationship()
+

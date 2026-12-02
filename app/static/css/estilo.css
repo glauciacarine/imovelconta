@@ -129,7 +129,7 @@ h2 { font-size: 1.25rem; }
 
 .grade {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr);
     gap: 24px;
     align-items: start;
 }
@@ -155,7 +155,7 @@ table {
 
 th, td {
     text-align: left;
-    padding: 12px;
+    padding: 12px 10px;
     border-bottom: 1px solid var(--cor-borda);
     vertical-align: middle;
 }
@@ -169,6 +169,21 @@ th {
 }
 
 tr:last-child td { border-bottom: none; }
+
+/* Títulos de coluna que ordenam a tabela */
+.ordenar {
+    color: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.ordenar:hover { color: var(--cor-primaria); }
+.ordenar--ativa { color: var(--cor-texto); }
+.ordenar__seta { font-size: 0.7rem; opacity: 0.5; }
+.ordenar--ativa .ordenar__seta { opacity: 1; color: var(--cor-primaria); }
 tbody tr:hover { background: #faf9f6; }
 
 /* ---------- Etiquetas de situação ---------- */
@@ -185,6 +200,7 @@ tbody tr:hover { background: #faf9f6; }
 .etiqueta--alerta  { background: var(--cor-alerta-fundo);  color: var(--cor-alerta); }
 .etiqueta--erro    { background: var(--cor-erro-fundo);    color: var(--cor-erro); }
 .etiqueta--neutra  { background: #eeece6; color: var(--cor-texto-suave); }
+.etiqueta--destaque { background: #f6ecd6; color: #7a5a1c; }
 
 /* ---------- Formulários ---------- */
 
@@ -197,7 +213,7 @@ label {
     margin-bottom: 6px;
 }
 
-input, select {
+input, select, textarea {
     width: 100%;
     padding: 10px 12px;
     font: inherit;
@@ -207,7 +223,7 @@ input, select {
     border-radius: 8px;
 }
 
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--cor-primaria);
     box-shadow: 0 0 0 3px var(--cor-primaria-clara);
@@ -313,6 +329,61 @@ form.em-linha { margin: 0; }
 }
 
 .aviso--erro { background: var(--cor-erro-fundo); color: var(--cor-erro); }
+.aviso--sucesso { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+
+/* Campos lado a lado (ex.: Rua + Número) */
+.linha-campos { display: flex; gap: 12px; }
+.linha-campos .campo { flex: 1; }
+.linha-campos .campo--largo { flex: 3; }
+
+/* Endereço no painel */
+.endereco {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.endereco address { font-style: normal; line-height: 1.6; }
+
+/* Itens emprestados */
+.subtitulo-secao { font-size: 1rem; margin: 24px 0 12px; }
+.form-item { margin-top: 8px; }
+
+.lista-itens { list-style: none; padding: 0; margin: 0; }
+.lista-itens li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--cor-borda);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.lista-itens li:last-child { border-bottom: none; }
+
+textarea { resize: vertical; line-height: 1.5; }
+
+/* Avisos */
+.aviso-mural { border-left: 4px solid var(--cor-destaque); }
+.aviso-mural__topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.aviso-mural__texto { white-space: pre-line; }
+
+.aviso-admin { padding: 16px 0; border-bottom: 1px solid var(--cor-borda); }
+.aviso-admin:first-child { padding-top: 0; }
+.aviso-admin:last-child { border-bottom: none; padding-bottom: 0; }
+.aviso-admin__topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.aviso-admin__texto {
+    margin-top: 8px;
+    font-size: 0.9rem;
+    color: var(--cor-texto-suave);
+}
+.aviso-admin--oculto { opacity: 0.6; }
 
 /* ---------- Página inicial ---------- */
 

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "admin/_menu.html" import menu_admin %}
+
+{% block titulo %}Prédio | {% endblock %}
+
+{% block menu %}{{ menu_admin("predio") }}{% endblock %}
+
+{% block conteudo %}
+
+    <div class="cabecalho-pagina">
+        <h1>Dados do prédio</h1>
+        <p>O endereço aparece no painel de cada morador(a), junto com o número do apartamento.</p>
+    </div>
+
+    <section class="cartao cartao--estreito">
+
+        {% if erro %}
+            <div class="aviso aviso--erro">{{ erro }}</div>
+        {% endif %}
+
+        {% if salvo %}
+            <div class="aviso aviso--sucesso">Dados salvos.</div>
+        {% endif %}
+
+        <form method="post" action="/admin/predio">
+            <div class="campo">
+                <label for="nome">Nome do prédio</label>
+                <input type="text" id="nome" name="nome" value="{{ predio.nome or '' }}" placeholder="Opcional. Ex.: Residencial Primavera">
+            </div>
+
+            <div class="linha-campos">
+                <div class="campo campo--largo">
+                    <label for="logradouro">Rua</label>
+                    <input type="text" id="logradouro" name="logradouro" value="{{ predio.logradouro or '' }}" placeholder="Ex.: Rua das Flores">
+                </div>
+                <div class="campo">
+                    <label for="numero">Número</label>
+                    <input type="text" id="numero" name="numero" value="{{ predio.numero or '' }}">
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="bairro">Bairro</label>
+                <input type="text" id="bairro" name="bairro" value="{{ predio.bairro or '' }}">
+            </div>
+
+            <div class="linha-campos">
+                <div class="campo campo--largo">
+                    <label for="cidade">Cidade</label>
+                    <input type="text" id="cidade" name="cidade" value="{{ predio.cidade or '' }}">
+                </div>
+                <div class="campo">
+                    <label for="uf">UF</label>
+                    <input type="text" id="uf" name="uf" value="{{ predio.uf or '' }}" maxlength="2" placeholder="RS">
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="cep">CEP</label>
+                <input type="text" id="cep" name="cep" value="{{ predio.cep_formatado }}" inputmode="numeric" placeholder="00000-000">
+            </div>
+
+            <button type="submit" class="botao">Salvar</button>
+        </form>
+
+    </section>
+
+{% endblock %}

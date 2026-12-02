@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "admin/_menu.html" import menu_admin %}
+{% from "admin/_ordenacao.html" import coluna %}
 
 {% block titulo %}Apartamentos | {% endblock %}
 
@@ -20,9 +21,11 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>Número</th>
-                                <th>Descrição</th>
-                                <th>Situação</th>
+                                <th>{{ coluna("Número", "numero", ordem, direcao) }}</th>
+                                <th>{{ coluna("Descrição", "descricao", ordem, direcao) }}</th>
+                                <th>{{ coluna("Moradores", "moradores", ordem, direcao) }}</th>
+                                <th>{{ coluna("Instalação RGE", "instalacao", ordem, direcao) }}</th>
+                                <th>{{ coluna("Situação", "situacao", ordem, direcao) }}</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -31,6 +34,14 @@
                                 <tr>
                                     <td><strong>{{ apartamento.numero }}</strong></td>
                                     <td>{{ apartamento.descricao or "" }}</td>
+                                    <td>{{ apartamento.qtd_moradores | numero_br if apartamento.qtd_moradores is not none else "–" }}</td>
+                                    <td>
+                                        {% if apartamento.instalacao_rge %}
+                                            {{ apartamento.instalacao_rge }}
+                                        {% else %}
+                                            <span class="dica">Não informada</span>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         {% if apartamento.ativo %}
                                             <span class="etiqueta etiqueta--sucesso">Ativo</span>
@@ -80,6 +91,17 @@
                     <label for="descricao">Descrição</label>
                     <input type="text" id="descricao" name="descricao">
                     <div class="dica">Opcional. Ex.: Térreo, fundos.</div>
+                </div>
+
+                <div class="campo">
+                    <label for="qtd_moradores">Nº de moradores</label>
+                    <input type="text" inputmode="decimal" id="qtd_moradores" name="qtd_moradores" placeholder="Ex.: 2 ou 1,5">
+                </div>
+
+                <div class="campo">
+                    <label for="instalacao_rge">Instalação RGE</label>
+                    <input type="text" id="instalacao_rge" name="instalacao_rge" inputmode="numeric">
+                    <div class="dica">Número da instalação que aparece na conta de luz. Pode deixar para depois.</div>
                 </div>
 
                 <button type="submit" class="botao botao--largo">Cadastrar</button>
