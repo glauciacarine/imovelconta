@@ -1,0 +1,16 @@
+"""API JSON do ImovelConta, usada pelo front-end em Angular (pasta frontend/).
+
+Todas as rotas ficam em /api. O login usa o mesmo cookie de sessão das telas em Python.
+"""
+from fastapi import APIRouter
+
+from app.api import apartamentos, auth, avisos, moradores, painel, pedidos, predio
+
+router = APIRouter(prefix="/api")
+router.include_router(auth.router)
+router.include_router(painel.router)
+router.include_router(apartamentos.router)
+router.include_router(moradores.router)
+router.include_router(predio.router)
+router.include_router(avisos.router)
+router.include_router(pedidos.router)

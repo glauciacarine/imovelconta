@@ -1,0 +1,34 @@
+import { Pipe, PipeTransform } from '@angular/core';
+
+/** 1.5 → "1,5"; 2 → "2"; vazio → "". */
+export function numeroBr(valor: number | null | undefined): string {
+  return valor === null || valor === undefined ? '' : valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+}
+
+@Pipe({ name: 'numeroBr' })
+export class NumeroBrPipe implements PipeTransform {
+  transform(valor: number | null | undefined): string {
+    return numeroBr(valor);
+  }
+}
+
+/** "2026-01-10" → "10/01/2026" (sem converter fuso horário). */
+@Pipe({ name: 'dataBr' })
+export class DataBrPipe implements PipeTransform {
+  transform(valor: string | null | undefined): string {
+    if (!valor) return '';
+    const [ano, mes, dia] = valor.slice(0, 10).split('-');
+    return `${dia}/${mes}/${ano}`;
+  }
+}
+
+/** "2026-12-07T22:40:11" → "07/12/2026 às 22:40". */
+@Pipe({ name: 'dataHora' })
+export class DataHoraPipe implements PipeTransform {
+  transform(valor: string | null | undefined): string {
+    if (!valor) return '';
+    const [data, hora = ''] = valor.split('T');
+    const [ano, mes, dia] = data.split('-');
+    return `${dia}/${mes}/${ano} às ${hora.slice(0, 5)}`;
+  }
+}

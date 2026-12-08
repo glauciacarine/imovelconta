@@ -1,0 +1,150 @@
+<div class="cabecalho-pagina">
+  <h1>Editar apartamento {{ apartamento()?.numero }}</h1>
+  <p><a routerLink="/admin/apartamentos">← Voltar para apartamentos</a></p>
+</div>
+
+<section class="cartao cartao--estreito">
+  @if (erro()) {
+    <div class="aviso aviso--erro">{{ erro() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    <div class="campo">
+      <label for="numero">Número</label>
+      <input type="text" id="numero" formControlName="numero">
+    </div>
+
+    <div class="campo">
+      <label for="descricao">Descrição</label>
+      <input type="text" id="descricao" formControlName="descricao">
+      <div class="dica">Opcional. Ex.: Térreo, fundos.</div>
+    </div>
+
+    <div class="campo">
+      <label for="qtd_moradores">Nº de moradores</label>
+      <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
+             placeholder="Ex.: 2 ou 1,5">
+      <div class="dica">
+        Quantas pessoas moram no apartamento. Quem fica metade do mês conta como 0,5.
+        Usado para dividir a conta de água.
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="instalacao_rge">Instalação RGE</label>
+      <input type="text" id="instalacao_rge" formControlName="instalacao_rge" inputmode="numeric">
+      <div class="dica">Número da instalação que aparece na conta de luz. Pode deixar para depois.</div>
+    </div>
+
+    <div class="campo">
+      <label class="caixa-selecao">
+        <input type="checkbox" formControlName="ativo">
+        Ativo
+      </label>
+      <div class="dica">Desmarque se o apartamento não estiver mais em uso. O histórico continua guardado.</div>
+    </div>
+
+    <div class="botoes">
+      <button type="submit" class="botao" [disabled]="salvando() || !apartamento()">Salvar</button>
+      <a routerLink="/admin/apartamentos" class="botao botao--contorno">Cancelar</a>
+    </div>
+  </form>
+</section>
+
+@if (apartamento(); as apto) {
+  <section class="cartao" id="itens">
+    <h2>Itens emprestados</h2>
+    <p class="dica">
+      Móveis, eletrodomésticos, modem e outros itens que ficam no apartamento.
+      A lista aparece no painel dos moradores(as).
+    </p>
+
+    @if (erroItem()) {
+      <div class="aviso aviso--erro">{{ erroItem() }}</div>
+    }
+
+    @if (apto.itens.length) {
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th><app-coluna-ordenavel rotulo="Qtd." campo="quantidade" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Item" campo="item" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Tipo" campo="tipo" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Detalhes" campo="detalhes" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Entregue em" campo="entrega" [ordenacao]="ordem" /></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of itensOrdenados(); track item.id) {
+              <tr>
+                <td>{{ item.quantidade }}</td>
+                <td><strong>{{ item.nome }}</strong></td>
+                <td>{{ item.tipo_nome }}</td>
+                <td>
+                  {{ item.descricao }}
+                  @if (item.numero_serie) {
+                    <div class="dica">Nº de série: {{ item.numero_serie }}</div>
+                  }
+                </td>
+                <td>{{ item.data_entrega ? (item.data_entrega | dataBr) : '–' }}</td>
+                <td>
+                  <div class="acoes">
+                    <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                            [attr.aria-label]="'Excluir ' + item.nome" (click)="excluirItem(item)">
+                      <app-icone nome="excluir" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="vazio">Nenhum item emprestado cadastrado.</p>
+    }
+
+    <h3 class="subtitulo-secao">Adicionar item</h3>
+
+    <form [formGroup]="formItem" (ngSubmit)="adicionarItem()" class="form-item">
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="item_quantidade">Qtd.</label>
+          <input type="number" id="item_quantidade" formControlName="quantidade" min="1" max="999">
+        </div>
+        <div class="campo campo--largo">
+          <label for="item_nome">Item</label>
+          <input type="text" id="item_nome" formControlName="nome" placeholder="Ex.: Geladeira">
+        </div>
+        <div class="campo campo--largo">
+          <label for="item_tipo">Tipo</label>
+          <select id="item_tipo" formControlName="tipo">
+            @for (tipo of tipos(); track tipo.codigo) {
+              <option [value]="tipo.codigo">{{ tipo.nome }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="item_descricao">Detalhes</label>
+        <input type="text" id="item_descricao" formControlName="descricao" placeholder="Marca, modelo, cor, estado...">
+      </div>
+
+      <div class="linha-campos">
+        <div class="campo campo--largo">
+          <label for="item_serie">Nº de série</label>
+          <input type="text" id="item_serie" formControlName="numero_serie" placeholder="Opcional">
+        </div>
+        <div class="campo campo--largo">
+          <label for="item_data">Entregue em</label>
+          <input type="date" id="item_data" formControlName="data_entrega">
+        </div>
+      </div>
+
+      <button type="submit" class="botao">Adicionar item</button>
+    </form>
+  </section>
+}

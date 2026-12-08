@@ -81,6 +81,12 @@ def atualizar_banco():
         with engine.begin() as conexao:
             conexao.execute(text("ALTER TABLE usuarios ADD COLUMN principal BOOLEAN DEFAULT 0"))
 
+    # Senha provisória: obriga a pessoa a trocar a senha no próximo login
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("usuarios")}
+    if "trocar_senha" not in colunas:
+        with engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE usuarios ADD COLUMN trocar_senha BOOLEAN NOT NULL DEFAULT 0"))
+
     # Quantidade nos itens emprestados (ex.: 2 cópias de chave)
     if "itens_emprestados" in inspect(engine).get_table_names():
         colunas = {coluna["name"] for coluna in inspect(engine).get_columns("itens_emprestados")}

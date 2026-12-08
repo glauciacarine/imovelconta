@@ -1,0 +1,225 @@
+"""Formato dos dados que entram e saem da API (validados pelo Pydantic).
+
+Os nomes dos campos são os mesmos usados nas interfaces TypeScript do Angular
+(frontend/src/app/core/modelos.ts).
+"""
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Esquema(BaseModel):
+    # Permite montar a resposta direto a partir dos objetos do SQLAlchemy
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- Login ----------
+
+class LoginEntrada(BaseModel):
+    identificador: str  # e-mail ou nome de usuário
+    senha: str
+
+
+class TrocaDeSenha(BaseModel):
+    senha_atual: str
+    nova_senha: str
+
+
+class UsuarioSessao(Esquema):
+    id: int
+    nome: str
+    administrador: bool
+    trocar_senha: bool  # True = entrou com senha provisória e precisa criar a sua
+
+
+class PedidoDeSenhaEntrada(BaseModel):
+    identificador: str  # e-mail ou nome de usuário
+
+
+class PedidoDeSenha(BaseModel):
+    id: int
+    usuario_id: int
+    nome: str
+    apartamento_numero: str | None
+    criado_em: datetime
+
+
+class SenhaProvisoria(BaseModel):
+    senha: str  # mostrada uma vez só, para a administração passar à pessoa
+
+
+# ---------- Itens emprestados ----------
+
+class Item(Esquema):
+    id: int
+    nome: str
+    tipo: str
+    tipo_nome: str
+    descricao: str | None
+    numero_serie: str | None
+    data_entrega: date | None
+    quantidade: int
+
+
+class ItemEntrada(BaseModel):
+    nome: str
+    tipo: str = "outro"
+    descricao: str | None = None
+    numero_serie: str | None = None
+    data_entrega: str | None = None  # "AAAA-MM-DD" ou vazio
+    quantidade: int | str | None = 1
+
+
+class TipoItem(BaseModel):
+    codigo: str
+    nome: str
+
+
+# ---------- Apartamentos ----------
+
+class Apartamento(Esquema):
+    id: int
+    numero: str
+    descricao: str | None
+    qtd_moradores: float | None
+    instalacao_rge: str | None
+    ativo: bool
+
+
+class ApartamentoDetalhe(Apartamento):
+    itens: list[Item]
+
+
+class ApartamentoEntrada(BaseModel):
+    numero: str
+    descricao: str | None = None
+    instalacao_rge: str | None = None
+    qtd_moradores: float | str | None = None  # aceita 1,5
+    ativo: bool = True
+
+
+# ---------- Moradores(as) ----------
+
+class Morador(Esquema):
+    id: int
+    nome: str
+    email: str | None
+    login: str | None
+    ativo: bool
+    administrador: bool
+    principal: bool
+    trocar_senha: bool
+    apartamento_id: int | None = None
+    apartamento_numero: str | None = None
+
+
+class MoradorDetalhe(Morador):
+    qtd_moradores: float | None = None  # do apartamento da pessoa
+
+
+class MoradorEntrada(BaseModel):
+    nome: str
+    email: str | None = None
+    login: str | None = None
+    senha: str | None = None  # obrigatória no cadastro; na edição, vazia = mantém a atual
+    apartamento_id: int | None = None
+    principal: bool = False
+    qtd_moradores: float | str | None = None
+    ativo: bool = True
+
+
+# ---------- Prédio ----------
+
+class Predio(Esquema):
+    nome: str | None
+    logradouro: str | None
+    numero: str | None
+    bairro: str | None
+    cidade: str | None
+    uf: str | None
+    cep: str | None
+    cep_formatado: str
+    preenchido: bool
+
+
+class PredioEntrada(BaseModel):
+    nome: str | None = None
+    logradouro: str | None = None
+    numero: str | None = None
+    bairro: str | None = None
+    cidade: str | None = None
+    uf: str | None = None
+    cep: str | None = None
+
+
+# ---------- Avisos ----------
+
+class Aviso(Esquema):
+    id: int
+    titulo: str
+    texto: str
+    apartamento_id: int | None
+    apartamento_numero: str | None = None
+    visivel: bool
+    criado_em: date
+    posicao: int
+
+
+class AvisoEntrada(BaseModel):
+    titulo: str
+    texto: str
+    apartamento_id: int | None = None  # vazio = para todos
+
+
+class OrdemAvisos(BaseModel):
+    ids: list[int]
+
+
+class MoverAviso(BaseModel):
+    direcao: str  # "cima" ou "baixo"
+
+
+# ---------- Painel do(a) morador(a) ----------
+# Repare: aqui não aparece o número de moradores (qtd_moradores),
+# que é uma informação só da administração.
+
+class ItemDoMorador(Esquema):
+    nome: str
+    tipo_nome: str
+    descricao: str | None
+    numero_serie: str | None
+    quantidade: int
+
+
+class ApartamentoDoMorador(Esquema):
+    id: int
+    numero: str
+    itens: list[ItemDoMorador]
+
+
+class AvisoDoMorador(Esquema):
+    id: int
+    titulo: str
+    texto: str
+    criado_em: date
+
+
+class Endereco(Esquema):
+    nome: str | None
+    logradouro: str | None
+    numero: str | None
+    bairro: str | None
+    cidade: str | None
+    uf: str | None
+    cep_formatado: str
+
+
+class Painel(BaseModel):
+    usuario: UsuarioSessao
+    apartamentos: list[ApartamentoDoMorador]
+    endereco: Endereco | None
+    avisos: list[AvisoDoMorador]
+
+
+class Ok(BaseModel):
+    ok: bool = True

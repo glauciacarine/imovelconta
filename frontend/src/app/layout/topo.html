@@ -1,0 +1,36 @@
+<header class="topo">
+  <div class="topo__conteudo">
+    <a routerLink="/" class="marca">
+      <app-logotipo />
+      <span>Imovel<span class="marca__destaque">Conta</span></span>
+    </a>
+
+    <nav class="menu">
+      @if (auth.usuario(); as usuario) {
+        @if (!usuario.trocar_senha) {
+          <a routerLink="/painel" routerLinkActive="ativo">Painel</a>
+
+          @if (usuario.administrador) {
+            <a routerLink="/admin/apartamentos" routerLinkActive="ativo">Apartamentos</a>
+            <a routerLink="/admin/moradores" routerLinkActive="ativo">
+              Moradores(as)
+              @if (pedidos.quantidade()) {
+                <span class="contador" [title]="pedidos.quantidade() + ' pedido(s) de nova senha'">
+                  {{ pedidos.quantidade() }}
+                </span>
+              }
+            </a>
+            <a routerLink="/admin/avisos" routerLinkActive="ativo">Avisos</a>
+            <a routerLink="/admin/predio" routerLinkActive="ativo">Prédio</a>
+          }
+
+          <span class="separador"></span>
+        }
+        <a routerLink="/trocar-senha" routerLinkActive="ativo">Trocar senha</a>
+        <button type="button" class="menu__botao" (click)="sair()">Sair</button>
+      } @else {
+        <a routerLink="/login" routerLinkActive="ativo">Entrar</a>
+      }
+    </nav>
+  </div>
+</header>

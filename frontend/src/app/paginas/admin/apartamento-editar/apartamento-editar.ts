@@ -1,0 +1,135 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+
+import { ColunaOrdenavel } from '../../../compartilhado/coluna-ordenavel';
+import { Icone } from '../../../compartilhado/icone';
+import { ApiService } from '../../../core/api.service';
+import { mensagemDeErro } from '../../../core/erros';
+import { DataBrPipe, numeroBr } from '../../../core/formatos';
+import { ApartamentoDetalhe, Item, TipoItem } from '../../../core/modelos';
+import { Ordenacao, Valor } from '../../../core/ordenacao';
+
+type ColunaItem = 'quantidade' | 'item' | 'tipo' | 'detalhes' | 'entrega';
+
+@Component({
+  selector: 'app-apartamento-editar',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, DataBrPipe],
+  templateUrl: './apartamento-editar.html',
+})
+export class ApartamentoEditar implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
+  private readonly fb = inject(NonNullableFormBuilder);
+
+  /** Vem do endereço /admin/apartamentos/:id (graças ao withComponentInputBinding). */
+  readonly id = input.required<string>();
+
+  protected readonly apartamento = signal<ApartamentoDetalhe | null>(null);
+  protected readonly tipos = signal<TipoItem[]>([]);
+  protected readonly erro = signal<string | null>(null);
+  protected readonly erroItem = signal<string | null>(null);
+  protected readonly salvando = signal(false);
+
+  protected readonly form = this.fb.group({
+    numero: ['', Validators.required],
+    descricao: [''],
+    qtd_moradores: [''],
+    instalacao_rge: [''],
+    ativo: [true],
+  });
+
+  protected readonly formItem = this.fb.group({
+    quantidade: [1, [Validators.required, Validators.min(1), Validators.max(999)]],
+    nome: ['', Validators.required],
+    tipo: ['movel'],
+    descricao: [''],
+    numero_serie: [''],
+    data_entrega: [''],
+  });
+
+  // ---- Ordenação da tabela de itens ----
+  protected readonly ordem = new Ordenacao<ColunaItem>(
+    'itens',
+    ['quantidade', 'item', 'tipo', 'detalhes', 'entrega'],
+    'item',
+  );
+  private readonly colunas: Record<ColunaItem, (i: Item) => Valor> = {
+    quantidade: (i) => i.quantidade,
+    item: (i) => i.nome,
+    tipo: (i) => i.tipo_nome,
+    detalhes: (i) => i.descricao,
+    entrega: (i) => i.data_entrega, // "AAAA-MM-DD" já ordena certo como texto
+  };
+  protected readonly itensOrdenados = computed(() =>
+    this.ordem.ordenar(this.apartamento()?.itens ?? [], this.colunas),
+  );
+
+  ngOnInit(): void {
+    this.api.tiposDeItem().subscribe((tipos) => this.tipos.set(tipos));
+
+    this.api.buscarApartamento(Number(this.id())).subscribe({
+      next: (apartamento) => {
+        this.apartamento.set(apartamento);
+        this.form.setValue({
+          numero: apartamento.numero,
+          descricao: apartamento.descricao ?? '',
+          qtd_moradores: numeroBr(apartamento.qtd_moradores),
+          instalacao_rge: apartamento.instalacao_rge ?? '',
+          ativo: apartamento.ativo,
+        });
+      },
+      error: (erro) => this.erro.set(mensagemDeErro(erro)),
+    });
+  }
+
+  salvar(): void {
+    const apartamento = this.apartamento();
+    if (!apartamento) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.erro.set(null);
+    this.salvando.set(true);
+
+    this.api.atualizarApartamento(apartamento.id, this.form.getRawValue()).subscribe({
+      next: () => this.router.navigate(['/admin/apartamentos']),
+      error: (erro) => {
+        this.erro.set(mensagemDeErro(erro));
+        this.salvando.set(false);
+      },
+    });
+  }
+
+  adicionarItem(): void {
+    const apartamento = this.apartamento();
+    if (!apartamento) return;
+    if (this.formItem.invalid) {
+      this.formItem.markAllAsTouched();
+      return;
+    }
+    this.erroItem.set(null);
+
+    this.api.adicionarItem(apartamento.id, this.formItem.getRawValue()).subscribe({
+      next: (item) => {
+        // Atualiza a lista na tela sem recarregar a página
+        this.apartamento.update((a) => (a ? { ...a, itens: [...a.itens, item] } : a));
+        this.formItem.reset();
+      },
+      error: (erro) => this.erroItem.set(mensagemDeErro(erro)),
+    });
+  }
+
+  excluirItem(item: Item): void {
+    const apartamento = this.apartamento();
+    if (!apartamento || !confirm(`Excluir o item ${item.nome}?`)) return;
+
+    this.api.excluirItem(apartamento.id, item.id).subscribe({
+      next: () =>
+        this.apartamento.update((a) => (a ? { ...a, itens: a.itens.filter((i) => i.id !== item.id) } : a)),
+      error: (erro) => this.erroItem.set(mensagemDeErro(erro)),
+    });
+  }
+}

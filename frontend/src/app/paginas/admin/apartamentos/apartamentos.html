@@ -1,0 +1,104 @@
+<div class="cabecalho-pagina">
+  <h1>Apartamentos</h1>
+  <p>Cadastre e consulte os apartamentos do prédio.</p>
+</div>
+
+<div class="grade">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    @if (carregando()) {
+      <p class="vazio">Carregando...</p>
+    } @else if (apartamentos().length) {
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th><app-coluna-ordenavel rotulo="Número" campo="numero" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Descrição" campo="descricao" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Moradores" campo="moradores" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Instalação RGE" campo="instalacao" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Situação" campo="situacao" [ordenacao]="ordem" /></th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (apartamento of apartamentosOrdenados(); track apartamento.id) {
+              <tr>
+                <td><strong>{{ apartamento.numero }}</strong></td>
+                <td>{{ apartamento.descricao }}</td>
+                <td>{{ apartamento.qtd_moradores === null ? '–' : (apartamento.qtd_moradores | numeroBr) }}</td>
+                <td>
+                  @if (apartamento.instalacao_rge) {
+                    {{ apartamento.instalacao_rge }}
+                  } @else {
+                    <span class="dica">Não informada</span>
+                  }
+                </td>
+                <td>
+                  @if (apartamento.ativo) {
+                    <span class="etiqueta etiqueta--sucesso">Ativo</span>
+                  } @else {
+                    <span class="etiqueta etiqueta--neutra">Inativo</span>
+                  }
+                </td>
+                <td>
+                  <div class="acoes">
+                    <a [routerLink]="['/admin/apartamentos', apartamento.id]" class="botao-icone"
+                       title="Editar" [attr.aria-label]="'Editar apartamento ' + apartamento.numero">
+                      <app-icone nome="editar" />
+                    </a>
+                    <button type="button" class="botao-icone botao-icone--perigo" title="Excluir"
+                            [attr.aria-label]="'Excluir apartamento ' + apartamento.numero"
+                            (click)="excluir(apartamento)">
+                      <app-icone nome="excluir" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="vazio">Nenhum apartamento cadastrado.</p>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>Novo apartamento</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="cadastrar()">
+      <div class="campo">
+        <label for="numero">Número</label>
+        <input type="text" id="numero" formControlName="numero">
+      </div>
+
+      <div class="campo">
+        <label for="descricao">Descrição</label>
+        <input type="text" id="descricao" formControlName="descricao">
+        <div class="dica">Opcional. Ex.: Térreo, fundos.</div>
+      </div>
+
+      <div class="campo">
+        <label for="qtd_moradores">Nº de moradores</label>
+        <input type="text" inputmode="decimal" id="qtd_moradores" formControlName="qtd_moradores"
+               placeholder="Ex.: 2 ou 1,5">
+      </div>
+
+      <div class="campo">
+        <label for="instalacao_rge">Instalação RGE</label>
+        <input type="text" id="instalacao_rge" formControlName="instalacao_rge" inputmode="numeric">
+        <div class="dica">Número da instalação que aparece na conta de luz. Pode deixar para depois.</div>
+      </div>
+
+      <button type="submit" class="botao botao--largo" [disabled]="salvando()">Cadastrar</button>
+    </form>
+  </section>
+</div>

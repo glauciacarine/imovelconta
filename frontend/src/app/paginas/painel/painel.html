@@ -1,0 +1,94 @@
+@if (erro()) {
+  <div class="aviso aviso--erro">{{ erro() }}</div>
+}
+
+@if (dados(); as painel) {
+  <div class="cabecalho-pagina">
+    <h1>Olá, {{ painel.usuario.nome }}!</h1>
+    <p>Aqui estão as informações do seu apartamento.</p>
+  </div>
+
+  <section class="cartao">
+    <h2>Seus apartamentos</h2>
+    @if (painel.apartamentos.length) {
+      <ul class="lista-apartamentos">
+        @for (apartamento of painel.apartamentos; track apartamento.id) {
+          <li>Apartamento {{ apartamento.numero }}</li>
+        }
+      </ul>
+    } @else {
+      <p class="vazio">Nenhum apartamento está vinculado a esta conta.</p>
+    }
+  </section>
+
+  @if (apartamentosComItens().length) {
+    <section class="cartao">
+      <h2>Itens emprestados</h2>
+      <p class="dica">Itens do prédio que estão com você e devem ser devolvidos ao sair.</p>
+
+      @for (apartamento of apartamentosComItens(); track apartamento.id) {
+        @if (painel.apartamentos.length > 1) {
+          <h3 class="subtitulo-secao">Apartamento {{ apartamento.numero }}</h3>
+        }
+        <ul class="lista-itens">
+          @for (item of apartamento.itens; track $index) {
+            <li>
+              <strong>
+                @if (item.quantidade > 1) {
+                  {{ item.quantidade }}×
+                }
+                {{ item.nome }}
+              </strong>
+              <span class="dica">
+                {{ item.tipo_nome }}
+                @if (item.descricao) {
+                  · {{ item.descricao }}
+                }
+                @if (item.numero_serie) {
+                  · Nº de série {{ item.numero_serie }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (painel.endereco && painel.apartamentos.length) {
+    <section class="cartao">
+      <h2>Seu endereço</h2>
+
+      @for (apartamento of painel.apartamentos; track apartamento.id) {
+        <div class="endereco">
+          <address>
+            @for (linha of linhasDoEndereco(apartamento.numero); track $index) {
+              @if ($first && painel.endereco.nome) {
+                <strong>{{ linha }}</strong>
+              } @else {
+                {{ linha }}
+              }
+              <br>
+            }
+          </address>
+          <button type="button" class="botao botao--pequeno botao--contorno"
+                  (click)="copiarEndereco(apartamento.id, apartamento.numero)">
+            {{ copiado() === apartamento.id ? 'Copiado!' : 'Copiar endereço' }}
+          </button>
+        </div>
+      }
+    </section>
+  }
+
+  @for (aviso of painel.avisos; track aviso.id) {
+    <section class="cartao aviso-mural">
+      <div class="aviso-mural__topo">
+        <h2>{{ aviso.titulo }}</h2>
+        <span class="dica">{{ aviso.criado_em | dataBr }}</span>
+      </div>
+      <div class="aviso-mural__texto">{{ aviso.texto }}</div>
+    </section>
+  }
+} @else if (!erro()) {
+  <p class="vazio">Carregando...</p>
+}

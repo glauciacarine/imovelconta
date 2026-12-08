@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import String, Boolean, ForeignKey, Date, Float, Integer
+from sqlalchemy import String, Boolean, ForeignKey, Date, DateTime, Float, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -130,6 +130,13 @@ class Usuario(Base):
         default=False
     )
 
+    # A senha foi definida pela administração (provisória):
+    # no próximo login, a pessoa é obrigada a criar uma senha própria
+    trocar_senha: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False
+    )
+
 class UsuarioApartamento(Base):
     __tablename__ = "usuarios_apartamentos"
 
@@ -219,3 +226,19 @@ class Aviso(Base):
 
     apartamento: Mapped["Apartamento"] = relationship()
 
+
+
+class PedidoSenha(Base):
+    """Pedido de nova senha feito pela tela de login ("Esqueci minha senha")."""
+    __tablename__ = "pedidos_senha"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
+
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    # Fica True quando a administração gera a senha provisória ou descarta o pedido
+    atendido: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    usuario: Mapped["Usuario"] = relationship()
