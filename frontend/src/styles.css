@@ -617,3 +617,9 @@ textarea.ng-invalid.ng-touched {
 }
 .pedido-senha:last-of-type { border-bottom: none; }
 .gerar-senha { margin-top: 8px; }
+
+/* Coluna Descrição: uma linha só até 22rem; passando disso, quebra a linha */
+.descricao {
+    width: max-content;
+    max-width: 22rem;
+}

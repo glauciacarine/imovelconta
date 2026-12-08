@@ -28,8 +28,7 @@
             @for (apartamento of apartamentosOrdenados(); track apartamento.id) {
               <tr>
                 <td><strong>{{ apartamento.numero }}</strong></td>
-                <td>{{ apartamento.descricao }}</td>
-                <td>{{ apartamento.qtd_moradores === null ? '–' : (apartamento.qtd_moradores | numeroBr) }}</td>
+                <td><div class="descricao">{{ apartamento.descricao }}</div></td>                <td>{{ apartamento.qtd_moradores === null ? '–' : (apartamento.qtd_moradores | numeroBr) }}</td>
                 <td>
                   @if (apartamento.instalacao_rge) {
                     {{ apartamento.instalacao_rge }}
