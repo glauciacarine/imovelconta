@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.api.dependencias import usuario_da_api
+from app.api.dependencias import administradora_da_api, erro, usuario_da_api
 from app.api.esquemas import Painel
 from app.database import get_db
 from app.models import Apartamento, Aviso, Cobranca, Conta, Predio, Usuario, UsuarioApartamento
@@ -13,6 +13,26 @@ router = APIRouter(tags=["Painel do(a) morador(a)"])
 
 @router.get("/painel", response_model=Painel)
 def painel(usuario: Usuario = Depends(usuario_da_api), db: Session = Depends(get_db)):
+    return montar_painel(db, usuario)
+
+
+@router.get(
+    "/admin/moradores/{usuario_id}/painel",
+    response_model=Painel,
+    dependencies=[Depends(administradora_da_api)],
+)
+def painel_de_outra_pessoa(usuario_id: int, db: Session = Depends(get_db)):
+    """A administração vê o painel exatamente como a moradora vê.
+
+    Não troca o login: quem continua logado é o administrador, e o painel é só para olhar.
+    """
+    usuario = db.get(Usuario, usuario_id)
+    if usuario is None:
+        erro("Morador(a) não encontrado(a).", 404)
+    return montar_painel(db, usuario)
+
+
+def montar_painel(db: Session, usuario: Usuario) -> dict:
     apartamentos = sorted(
         db.query(Apartamento)
         .join(UsuarioApartamento, UsuarioApartamento.apartamento_id == Apartamento.id)

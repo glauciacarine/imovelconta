@@ -3,6 +3,15 @@
 }
 
 @if (dados(); as painel) {
+  @if (visualizando()) {
+    <div class="aviso aviso--alerta faixa-visualizacao">
+      <span>
+        Você está vendo o painel de <strong>{{ painel.usuario.nome }}</strong> do jeito que aparece para essa pessoa. Só visualização.
+      </span>
+      <a routerLink="/admin/moradores" class="botao botao--pequeno botao--contorno">Voltar para Moradores(as)</a>
+    </div>
+  }
+
   <div class="cabecalho-pagina">
     <h1>Olá, {{ painel.usuario.nome }}!</h1>
     <p>Aqui estão as informações do seu apartamento.</p>

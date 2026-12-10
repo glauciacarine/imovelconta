@@ -40,6 +40,11 @@ export class ApiService {
     return this.http.get<Painel>('/api/painel');
   }
 
+  /** Painel de uma moradora, para a administração ver como ela vê. */
+  painelDe(usuarioId: number): Observable<Painel> {
+    return this.http.get<Painel>(`/api/admin/moradores/${usuarioId}/painel`);
+  }
+
   // ---------- Apartamentos ----------
 
   private readonly apartamentos = '/api/admin/apartamentos';

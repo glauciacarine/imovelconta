@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
@@ -9,11 +10,15 @@ import { Painel } from '../../core/modelos';
 @Component({
   selector: 'app-painel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataBrPipe, MesBrPipe, ReaisPipe],
+  imports: [RouterLink, DataBrPipe, MesBrPipe, ReaisPipe],
   templateUrl: './painel.html',
 })
 export class PainelMorador implements OnInit {
   protected readonly api = inject(ApiService);
+
+  /** Vem da rota /admin/moradores/:id/painel: a administração vendo o painel de outra pessoa. */
+  readonly id = input<string>();
+  protected readonly visualizando = computed(() => this.id() !== undefined);
 
   protected readonly dados = signal<Painel | null>(null);
   protected readonly erro = signal<string | null>(null);
@@ -28,7 +33,9 @@ export class PainelMorador implements OnInit {
   protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
 
   ngOnInit(): void {
-    this.api.painel().subscribe({
+    const id = this.id();
+    const pedido = id ? this.api.painelDe(Number(id)) : this.api.painel();
+    pedido.subscribe({
       next: (dados) => this.dados.set(dados),
       error: (erro) => this.erro.set(mensagemDeErro(erro)),
     });

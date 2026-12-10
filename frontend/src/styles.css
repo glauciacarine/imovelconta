@@ -337,10 +337,14 @@ form.em-linha { margin: 0; }
 
 .aviso--erro { background: var(--cor-erro-fundo); color: var(--cor-erro); }
 .aviso--sucesso { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+.aviso--alerta  { background: var(--cor-alerta-fundo);  color: var(--cor-alerta); }
 
 /* Campos lado a lado (ex.: Rua + Número) */
 .linha-campos { display: flex; gap: 12px; }
-.linha-campos .campo { flex: 1; }
+/* min-width: 0 deixa o campo encolher. Sem isso, campos de data e mês
+   (que têm um tamanho mínimo próprio do navegador) saem para fora do cartão. */
+.linha-campos .campo { flex: 1; min-width: 0; }
+.linha-campos input { min-width: 0; }
 .linha-campos .campo--largo { flex: 3; }
 
 /* Endereço no painel */
@@ -403,6 +407,15 @@ textarea { resize: vertical; line-height: 1.5; }
 .aviso-admin--arrastando { opacity: 0.4; background: var(--cor-primaria-clara); }
 .botao-icone:disabled { opacity: 0.35; cursor: default; }
 .botao-icone:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); background: #fff; }
+
+/* Faixa do administrador vendo o painel de uma moradora */
+.faixa-visualizacao {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
 
 /* ---------- Contas ---------- */
 

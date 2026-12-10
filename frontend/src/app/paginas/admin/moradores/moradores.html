@@ -63,7 +63,7 @@
                 <td>
                   <strong>{{ morador.nome }}</strong>
                   @if (morador.administrador) {
-                    <span class="etiqueta etiqueta--neutra">Administradora</span>
+                    <span class="etiqueta etiqueta--neutra">Administrador</span>
                   }
                   @if (morador.principal) {
                     <span class="etiqueta etiqueta--destaque">Responsável</span>
@@ -88,6 +88,11 @@
                 </td>
                 <td>
                   <div class="acoes">
+                    @if (!morador.administrador) {
+                      <a [routerLink]="['/admin/moradores', morador.id, 'painel']"
+                         class="botao botao--pequeno botao--contorno"
+                         [attr.aria-label]="'Ver o painel de ' + morador.nome">Ver painel</a>
+                    }
                     <a [routerLink]="['/admin/moradores', morador.id]" class="botao-icone"
                        title="Editar" [attr.aria-label]="'Editar ' + morador.nome">
                       <app-icone nome="editar" />

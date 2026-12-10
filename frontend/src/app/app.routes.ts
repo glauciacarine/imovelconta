@@ -54,6 +54,11 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/admin/moradores/moradores').then((m) => m.Moradores),
       },
       {
+        path: 'moradores/:id/painel',
+        title: 'Painel do(a) morador(a)' + sufixo,
+        loadComponent: () => import('./paginas/painel/painel').then((m) => m.PainelMorador),
+      },
+      {
         path: 'moradores/:id',
         title: 'Editar morador(a)' + sufixo,
         loadComponent: () => import('./paginas/admin/morador-editar/morador-editar').then((m) => m.MoradorEditar),

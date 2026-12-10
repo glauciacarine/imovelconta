@@ -195,7 +195,7 @@ def excluir(
 
     # Administradoras não podem ser excluídas por aqui (evita apagar o próprio acesso)
     if usuario.administrador or usuario.id == admin.id:
-        erro("Não é possível excluir uma administradora.", 409)
+        erro("Não é possível excluir um administrador.", 409)
 
     db.query(UsuarioApartamento).filter(UsuarioApartamento.usuario_id == usuario.id).delete()
     db.query(PedidoSenha).filter(PedidoSenha.usuario_id == usuario.id).delete()
