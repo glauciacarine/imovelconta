@@ -84,6 +84,12 @@ class Apartamento(Esquema):
     qtd_moradores: float | None
     instalacao_rge: str | None
     ativo: bool
+    divide_taxa_agua: bool
+    valor_aluguel: float | None
+    aluguel_desde: date | None
+    valor_condominio: float | None
+    valor_iptu: float | None  # parcela mensal
+    valor_internet: float | None
 
 
 class ApartamentoDetalhe(Apartamento):
@@ -96,6 +102,13 @@ class ApartamentoEntrada(BaseModel):
     instalacao_rge: str | None = None
     qtd_moradores: float | str | None = None  # aceita 1,5
     ativo: bool = True
+    divide_taxa_agua: bool | None = None  # não enviado = mantém o atual
+    # Valores mensais. Não enviado (None) = mantém o atual; texto vazio = não cobra.
+    valor_aluguel: str | None = None
+    aluguel_desde: str | None = None  # "AAAA-MM-DD"; não enviado = mantém; vazio = sem data
+    valor_condominio: str | None = None
+    valor_iptu: str | None = None
+    valor_internet: str | None = None
 
 
 # ---------- Moradores(as) ----------
@@ -209,6 +222,8 @@ class Cobranca(BaseModel):
     apartamento_id: int
     apartamento_numero: str
     valor: float
+    taxa: float  # água: parte da taxa de serviço
+    consumo: float  # água: parte do consumo
     qtd_moradores: float | None  # só na água
     paga: bool
     paga_em: date | None
@@ -221,6 +236,9 @@ class Conta(BaseModel):
     referencia: str  # "AAAA-MM"
     vencimento: date | None
     valor_total: float
+    taxa_servico: float  # água: quanto do total é taxa de serviço
+    tem_pdf: bool
+    apartamento_numero: str | None  # luz: o apartamento da conta
     nome_original: str | None
     criado_em: datetime
     cobrancas: list[Cobranca]
@@ -228,6 +246,16 @@ class Conta(BaseModel):
 
 class MarcarPaga(BaseModel):
     paga: bool
+
+
+class GerarMes(BaseModel):
+    referencia: str  # "AAAA-MM"
+    vencimento: str | None = None
+
+
+class GerarMesResultado(BaseModel):
+    contas: list[Conta]
+    mensagem: str
 
 
 # ---------- Painel do(a) morador(a) ----------
@@ -275,8 +303,19 @@ class ContaDoMorador(BaseModel):
     vencimento: date | None
     apartamento_numero: str
     valor: float  # a parte do apartamento
+    taxa: float  # água: quanto dessa parte é taxa de serviço
+    consumo: float  # água: quanto dessa parte é consumo
     valor_total: float  # o total da conta (na água, do prédio todo)
+    tem_pdf: bool
     paga: bool
+
+
+class ContaDeLuz(BaseModel):
+    """Conta de luz enviada para a moradora: só para ver e baixar o PDF."""
+    conta_id: int
+    referencia: str
+    vencimento: date | None
+    apartamento_numero: str
 
 
 class Painel(BaseModel):
@@ -285,6 +324,7 @@ class Painel(BaseModel):
     endereco: Endereco | None
     avisos: list[AvisoDoMorador]
     contas: list[ContaDoMorador]
+    contas_de_luz: list[ContaDeLuz]
 
 
 class Ok(BaseModel):

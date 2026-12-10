@@ -10,8 +10,37 @@ from app.regras import (
     conferir_apartamento,
     ler_data,
     ler_quantidade_item,
+    ler_valor_opcional,
+    ler_vencimento,
     motivo_para_nao_excluir_apartamento,
 )
+
+VALORES_MENSAIS = {
+    "valor_aluguel": ("valor_aluguel_centavos", "aluguel"),
+    "valor_condominio": ("valor_condominio_centavos", "condomínio"),
+    "valor_iptu": ("valor_iptu_centavos", "IPTU"),
+    "valor_internet": ("valor_internet_centavos", "internet"),
+}
+
+
+def _gravar_valores_mensais(apartamento: Apartamento, dados: esquemas.ApartamentoEntrada) -> None:
+    """Grava só os valores que vieram. Assim, telas que não mostram esses campos não os apagam."""
+    if dados.divide_taxa_agua is not None:
+        apartamento.divide_taxa_agua = dados.divide_taxa_agua
+    if dados.aluguel_desde is not None:
+        desde, mensagem = ler_vencimento(dados.aluguel_desde)  # mesma leitura de data
+        if mensagem:
+            erro("Data do aluguel inválida.")
+        apartamento.aluguel_desde = desde
+    for campo, (coluna, nome) in VALORES_MENSAIS.items():
+        texto = getattr(dados, campo)
+        if texto is None:
+            continue
+        centavos, mensagem = ler_valor_opcional(texto)
+        if mensagem:
+            erro(f"Valor de {nome} inválido. Use, por exemplo, 1.200,00 (ou deixe vazio).")
+        setattr(apartamento, coluna, centavos)
+
 
 # Todas as rotas daqui exigem administradora logada
 router = APIRouter(
@@ -49,6 +78,7 @@ def criar(dados: esquemas.ApartamentoEntrada, db: Session = Depends(get_db)):
         qtd_moradores=quantidade,
         ativo=dados.ativo,
     )
+    _gravar_valores_mensais(apartamento, dados)
     db.add(apartamento)
     db.commit()
     return apartamento
@@ -79,6 +109,7 @@ def atualizar(apartamento_id: int, dados: esquemas.ApartamentoEntrada, db: Sessi
     apartamento.instalacao_rge = instalacao
     apartamento.qtd_moradores = quantidade
     apartamento.ativo = dados.ativo
+    _gravar_valores_mensais(apartamento, dados)
     db.commit()
     return apartamento
 

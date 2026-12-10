@@ -5,14 +5,25 @@ import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
-import { Apartamento, Cobranca, Conta, TipoConta } from '../../../core/modelos';
+import { Apartamento, Cobranca, Conta } from '../../../core/modelos';
+
+/** Colunas do resumo, na ordem da planilha de controle. */
+const COLUNAS_RESUMO = ['aluguel', 'agua', 'condominio', 'iptu', 'internet'] as const;
+type ColunaResumo = (typeof COLUNAS_RESUMO)[number];
+
+interface LinhaResumo {
+  apartamento: string;
+  pessoas: number | null;
+  valores: Partial<Record<ColunaResumo, number>>;
+  total: number;
+  emAberto: number;
+}
 import { ordenarLista } from '../../../core/ordenacao';
 
-/** Mês passado no formato "AAAA-MM": a conta que chega agora costuma ser do mês anterior. */
-function mesPassado(): string {
+/** Mês atual no formato "AAAA-MM". Tudo de um mês (aluguel, água, luz...) fica no mesmo mês. */
+function mesAtual(): string {
   const hoje = new Date();
-  const data = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
+  return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
 }
 
 @Component({
@@ -31,6 +42,9 @@ export class Contas implements OnInit {
   protected readonly erroFormulario = signal<string | null>(null);
   protected readonly salvando = signal(false);
   protected readonly lancada = signal(false);
+  protected readonly gerando = signal(false);
+  protected readonly resultadoGerar = signal<string | null>(null);
+  protected readonly erroGerar = signal<string | null>(null);
 
   protected readonly apartamentosAtivos = computed(() =>
     ordenarLista(
@@ -43,17 +57,68 @@ export class Contas implements OnInit {
   /** Soma do que ainda falta receber, para mostrar no topo. */
   protected readonly emAberto = computed(() =>
     this.contas()
+      .filter((c) => c.tipo !== 'energia')
       .flatMap((c) => c.cobrancas)
       .filter((c) => !c.paga)
       .reduce((soma, c) => soma + c.valor, 0),
   );
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    tipo: ['energia' as TipoConta, Validators.required],
-    apartamento_id: [null as number | null],
-    referencia: [mesPassado(), Validators.required],
+  // ---------- Resumo do mês (uma linha por apartamento, como a planilha) ----------
+
+  protected readonly colunasResumo = COLUNAS_RESUMO;
+  protected readonly mesResumo = signal(mesAtual());
+
+  protected readonly resumo = computed(() => {
+    const linhas = new Map<string, LinhaResumo>();
+
+    // A luz não entra: é só o PDF, a moradora paga direto à companhia
+    for (const conta of this.contas().filter((c) => c.referencia === this.mesResumo() && c.tipo !== 'energia')) {
+      for (const cobranca of conta.cobrancas) {
+        const numero = cobranca.apartamento_numero;
+        const linha = linhas.get(numero) ?? { apartamento: numero, pessoas: null, valores: {}, total: 0, emAberto: 0 };
+        const coluna = conta.tipo as ColunaResumo;
+        linha.valores[coluna] = (linha.valores[coluna] ?? 0) + cobranca.valor;
+        linha.total += cobranca.valor;
+        if (!cobranca.paga) linha.emAberto += cobranca.valor;
+        if (conta.tipo === 'agua') linha.pessoas = cobranca.qtd_moradores;
+        linhas.set(numero, linha);
+      }
+    }
+
+    const ordenadas = ordenarLista([...linhas.values()], (l) => l.apartamento, 'asc');
+    const totais: Partial<Record<ColunaResumo, number>> = {};
+    for (const linha of ordenadas) {
+      for (const coluna of COLUNAS_RESUMO) {
+        if (linha.valores[coluna] !== undefined) totais[coluna] = (totais[coluna] ?? 0) + linha.valores[coluna]!;
+      }
+    }
+    return {
+      linhas: ordenadas,
+      totais,
+      total: ordenadas.reduce((soma, l) => soma + l.total, 0),
+      emAberto: ordenadas.reduce((soma, l) => soma + l.emAberto, 0),
+      pessoas: ordenadas.reduce((soma, l) => soma + (l.pessoas ?? 0), 0),
+    };
+  });
+
+  escolherMesResumo(evento: Event): void {
+    const valor = (evento.target as HTMLInputElement).value;
+    if (valor) this.mesResumo.set(valor);
+  }
+
+  /** Aluguel, condomínio, IPTU e internet: geradas a partir dos valores de cada apartamento. */
+  protected readonly formMes = inject(NonNullableFormBuilder).group({
+    referencia: [mesAtual(), Validators.required],
     vencimento: [''],
-    valor: ['', Validators.required],
+  });
+
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    tipo: ['energia' as 'energia' | 'agua', Validators.required],
+    apartamento_id: [null as number | null],
+    referencia: [mesAtual(), Validators.required],
+    vencimento: [''],
+    valor: [''], // só na água
+    taxa_servico: [''], // só na água (obrigatória); incluída no valor total
   });
 
   ngOnInit(): void {
@@ -77,7 +142,11 @@ export class Contas implements OnInit {
     const dados = this.form.getRawValue();
     const arquivo = this.arquivo();
 
-    if (this.form.invalid || !arquivo || (dados.tipo === 'energia' && dados.apartamento_id === null)) {
+    const faltaApartamento = dados.tipo === 'energia' && dados.apartamento_id === null;
+    const faltaTaxa = dados.tipo === 'agua' && !dados.taxa_servico.trim(); // a água sempre tem taxa
+    const faltaValor = dados.tipo === 'agua' && !dados.valor.trim();
+
+    if (this.form.invalid || !arquivo || faltaApartamento || faltaTaxa || faltaValor) {
       this.form.markAllAsTouched();
       this.erroFormulario.set('Preencha todos os campos e escolha o PDF da conta.');
       return;
@@ -90,6 +159,8 @@ export class Contas implements OnInit {
       .lancarConta({
         ...dados,
         apartamento_id: dados.tipo === 'energia' ? dados.apartamento_id : null,
+        taxa_servico: dados.tipo === 'agua' ? dados.taxa_servico : '',
+        valor: dados.tipo === 'agua' ? dados.valor : '',
         arquivo,
       })
       .subscribe({
@@ -99,7 +170,7 @@ export class Contas implements OnInit {
             [conta, ...lista].sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id),
           );
           // Limpa o valor e o arquivo, mas mantém tipo e mês: facilita lançar várias seguidas
-          this.form.patchValue({ valor: '', vencimento: '', apartamento_id: null });
+          this.form.patchValue({ valor: '', taxa_servico: '', vencimento: '', apartamento_id: null });
           this.form.markAsUntouched();
           this.arquivo.set(null);
           campoArquivo.value = '';
@@ -114,6 +185,31 @@ export class Contas implements OnInit {
       });
   }
 
+  gerarMes(): void {
+    if (this.formMes.invalid) {
+      this.formMes.markAllAsTouched();
+      return;
+    }
+    const { referencia, vencimento } = this.formMes.getRawValue();
+    this.erroGerar.set(null);
+    this.resultadoGerar.set(null);
+    this.gerando.set(true);
+
+    this.api.gerarCobrancasDoMes(referencia, vencimento).subscribe({
+      next: ({ contas, mensagem }) => {
+        this.contas.update((lista) =>
+          [...contas, ...lista].sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id),
+        );
+        this.resultadoGerar.set(mensagem);
+        this.gerando.set(false);
+      },
+      error: (erro) => {
+        this.erroGerar.set(mensagemDeErro(erro));
+        this.gerando.set(false);
+      },
+    });
+  }
+
   marcar(cobranca: Cobranca): void {
     this.api.marcarCobranca(cobranca.id, !cobranca.paga).subscribe({
       next: (atualizada) => this.contas.update((lista) => lista.map((c) => (c.id === atualizada.id ? atualizada : c))),
@@ -123,9 +219,10 @@ export class Contas implements OnInit {
 
   excluir(conta: Conta): void {
     const algumaPaga = conta.cobrancas.some((c) => c.paga);
+    const pdf = conta.tem_pdf ? ' O PDF também será apagado.' : '';
     const aviso = algumaPaga
-      ? 'Esta conta tem pagamentos marcados. Excluir mesmo assim? O PDF também será apagado.'
-      : 'Excluir esta conta? O PDF também será apagado.';
+      ? `Esta conta tem pagamentos marcados. Excluir mesmo assim?${pdf}`
+      : `Excluir esta conta?${pdf}`;
     if (!confirm(aviso)) return;
 
     this.api.excluirConta(conta.id).subscribe({

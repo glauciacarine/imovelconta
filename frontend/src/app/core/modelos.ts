@@ -60,6 +60,12 @@ export interface Apartamento {
   qtd_moradores: number | null;
   instalacao_rge: string | null;
   ativo: boolean;
+  divide_taxa_agua: boolean; // entra na divisão da taxa de serviço da água
+  valor_aluguel: number | null;
+  aluguel_desde: string | null; // "AAAA-MM-DD"
+  valor_condominio: number | null;
+  valor_iptu: number | null; // parcela mensal
+  valor_internet: number | null;
 }
 
 export interface ApartamentoDetalhe extends Apartamento {
@@ -72,6 +78,13 @@ export interface ApartamentoEntrada {
   instalacao_rge: string;
   qtd_moradores: string; // texto, para aceitar "1,5"
   ativo: boolean;
+  divide_taxa_agua?: boolean; // não enviado = mantém
+  // Valores mensais (texto, para aceitar "1.200,00"). Não enviado = mantém; vazio = não cobra.
+  valor_aluguel?: string;
+  aluguel_desde?: string; // "AAAA-MM-DD" ou vazio
+  valor_condominio?: string;
+  valor_iptu?: string;
+  valor_internet?: string;
 }
 
 // ---------- Moradores(as) ----------
@@ -164,13 +177,15 @@ export interface AdministradoraCriada {
 
 // ---------- Contas ----------
 
-export type TipoConta = 'energia' | 'agua';
+export type TipoConta = 'energia' | 'agua' | 'aluguel' | 'condominio' | 'iptu' | 'internet';
 
 export interface Cobranca {
   id: number;
   apartamento_id: number;
   apartamento_numero: string;
   valor: number;
+  taxa: number; // água: parte da taxa de serviço
+  consumo: number; // água: parte do consumo
   qtd_moradores: number | null; // só na água
   paga: boolean;
   paga_em: string | null;
@@ -183,16 +198,25 @@ export interface Conta {
   referencia: string; // "AAAA-MM"
   vencimento: string | null;
   valor_total: number;
+  taxa_servico: number; // água: quanto do total é taxa de serviço
+  tem_pdf: boolean; // aluguel, condomínio, IPTU e internet não têm PDF
+  apartamento_numero: string | null; // luz: o apartamento da conta
   nome_original: string | null;
   criado_em: string;
   cobrancas: Cobranca[];
 }
 
+export interface GerarMesResultado {
+  contas: Conta[];
+  mensagem: string;
+}
+
 export interface ContaEntrada {
-  tipo: TipoConta;
+  tipo: 'energia' | 'agua';
   referencia: string;
-  valor: string; // texto, para aceitar "87,40"
+  valor: string; // só na água; texto, para aceitar "87,40"
   vencimento: string;
+  taxa_servico: string; // só na água; texto, para aceitar "45,00"
   apartamento_id: number | null; // só na energia
   arquivo: File;
 }
@@ -207,8 +231,19 @@ export interface ContaDoMorador {
   vencimento: string | null;
   apartamento_numero: string;
   valor: number;
+  taxa: number;
+  consumo: number;
   valor_total: number;
+  tem_pdf: boolean;
   paga: boolean;
+}
+
+/** Conta de luz enviada para a moradora: só o PDF, sem valor nem situação. */
+export interface ContaDeLuz {
+  conta_id: number;
+  referencia: string;
+  vencimento: string | null;
+  apartamento_numero: string;
 }
 
 // ---------- Painel do(a) morador(a) ----------
@@ -223,4 +258,5 @@ export interface Painel {
   endereco: Omit<Predio, 'cep' | 'preenchido'> | null;
   avisos: Pick<Aviso, 'id' | 'titulo' | 'texto' | 'criado_em'>[];
   contas: ContaDoMorador[];
+  contas_de_luz: ContaDeLuz[];
 }

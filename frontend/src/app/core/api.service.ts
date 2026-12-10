@@ -13,6 +13,7 @@ import {
   AvisoEntrada,
   Conta,
   ContaEntrada,
+  GerarMesResultado,
   Item,
   ItemEntrada,
   Morador,
@@ -180,11 +181,17 @@ export class ApiService {
     form.append('referencia', dados.referencia);
     form.append('valor', dados.valor);
     form.append('vencimento', dados.vencimento);
+    form.append('taxa_servico', dados.taxa_servico);
     if (dados.apartamento_id !== null) {
       form.append('apartamento_id', String(dados.apartamento_id));
     }
     form.append('arquivo', dados.arquivo);
     return this.http.post<Conta>(this.contas, form);
+  }
+
+  /** Cria as cobranças de aluguel, condomínio, IPTU e internet do mês. */
+  gerarCobrancasDoMes(referencia: string, vencimento: string): Observable<GerarMesResultado> {
+    return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes`, { referencia, vencimento });
   }
 
   marcarCobranca(cobrancaId: number, paga: boolean): Observable<Conta> {

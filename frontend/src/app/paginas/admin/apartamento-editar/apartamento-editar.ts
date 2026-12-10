@@ -12,6 +12,11 @@ import { Ordenacao, Valor } from '../../../core/ordenacao';
 
 type ColunaItem = 'quantidade' | 'item' | 'tipo' | 'detalhes' | 'entrega';
 
+/** 1200 → "1.200,00" (para mostrar no campo); vazio → "". */
+function valorBr(valor: number | null): string {
+  return valor === null ? '' : valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 @Component({
   selector: 'app-apartamento-editar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +43,12 @@ export class ApartamentoEditar implements OnInit {
     qtd_moradores: [''],
     instalacao_rge: [''],
     ativo: [true],
+    divide_taxa_agua: [true],
+    valor_aluguel: [''],
+    aluguel_desde: [''],
+    valor_condominio: [''],
+    valor_iptu: [''],
+    valor_internet: [''],
   });
 
   protected readonly formItem = this.fb.group({
@@ -78,6 +89,12 @@ export class ApartamentoEditar implements OnInit {
           qtd_moradores: numeroBr(apartamento.qtd_moradores),
           instalacao_rge: apartamento.instalacao_rge ?? '',
           ativo: apartamento.ativo,
+          divide_taxa_agua: apartamento.divide_taxa_agua,
+          valor_aluguel: valorBr(apartamento.valor_aluguel),
+          aluguel_desde: apartamento.aluguel_desde ?? '',
+          valor_condominio: valorBr(apartamento.valor_condominio),
+          valor_iptu: valorBr(apartamento.valor_iptu),
+          valor_internet: valorBr(apartamento.valor_internet),
         });
       },
       error: (erro) => this.erro.set(mensagemDeErro(erro)),

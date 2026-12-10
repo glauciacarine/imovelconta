@@ -110,3 +110,38 @@ def atualizar_banco():
                         {"p": posicao, "i": aviso_id},
                     )
 
+    # Taxa de serviço da água (na conta e na parte de cada apartamento)
+    tabelas = inspect(engine).get_table_names()
+    if "contas" in tabelas:
+        colunas = {coluna["name"] for coluna in inspect(engine).get_columns("contas")}
+        if "taxa_servico_centavos" not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text(
+                    "ALTER TABLE contas ADD COLUMN taxa_servico_centavos INTEGER NOT NULL DEFAULT 0"
+                ))
+    if "cobrancas" in tabelas:
+        colunas = {coluna["name"] for coluna in inspect(engine).get_columns("cobrancas")}
+        if "taxa_centavos" not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text(
+                    "ALTER TABLE cobrancas ADD COLUMN taxa_centavos INTEGER NOT NULL DEFAULT 0"
+                ))
+
+    # Valores mensais de cada apartamento (aluguel, condomínio, IPTU, internet)
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("apartamentos")}
+    for coluna in ("valor_aluguel_centavos", "valor_condominio_centavos", "valor_iptu_centavos", "valor_internet_centavos"):
+        if coluna not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text(f"ALTER TABLE apartamentos ADD COLUMN {coluna} INTEGER"))
+
+    # Se o apartamento divide a taxa de serviço da água (todos dividiam antes desta coluna)
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("apartamentos")}
+    if "divide_taxa_agua" not in colunas:
+        with engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE apartamentos ADD COLUMN divide_taxa_agua BOOLEAN NOT NULL DEFAULT 1"))
+
+    # Desde quando o aluguel está com o valor atual
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("apartamentos")}
+    if "aluguel_desde" not in colunas:
+        with engine.begin() as conexao:
+            conexao.execute(text("ALTER TABLE apartamentos ADD COLUMN aluguel_desde DATE"))

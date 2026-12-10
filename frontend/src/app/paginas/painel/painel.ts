@@ -32,6 +32,11 @@ export class PainelMorador implements OnInit {
   /** Mostra o número do apartamento nas contas só quando a pessoa tem mais de um. */
   protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
 
+  /** Soma do que ainda falta pagar. */
+  protected readonly totalEmAberto = computed(() =>
+    (this.dados()?.contas ?? []).filter((c) => !c.paga).reduce((soma, c) => soma + c.valor, 0),
+  );
+
   ngOnInit(): void {
     const id = this.id();
     const pedido = id ? this.api.painelDe(Number(id)) : this.api.painel();

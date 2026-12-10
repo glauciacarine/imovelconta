@@ -6,16 +6,35 @@ import { ColunaOrdenavel } from '../../../compartilhado/coluna-ordenavel';
 import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
 import { mensagemDeErro } from '../../../core/erros';
-import { NumeroBrPipe } from '../../../core/formatos';
+import { DataBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
 import { Apartamento } from '../../../core/modelos';
 import { Ordenacao, Valor } from '../../../core/ordenacao';
 
-type Coluna = 'numero' | 'descricao' | 'moradores' | 'instalacao' | 'situacao';
+type Coluna =
+  | 'numero'
+  | 'descricao'
+  | 'moradores'
+  | 'instalacao'
+  | 'aluguel'
+  | 'aluguelDesde'
+  | 'condominio'
+  | 'iptu'
+  | 'internet'
+  | 'total'
+  | 'situacao';
+
+/** Soma dos valores mensais do apartamento (aluguel + condomínio + IPTU + internet). */
+function totalMensal(a: Apartamento): number | null {
+  const valores = [a.valor_aluguel, a.valor_condominio, a.valor_iptu, a.valor_internet].filter(
+    (v): v is number => v !== null,
+  );
+  return valores.length ? valores.reduce((soma, v) => soma + v, 0) : null;
+}
 
 @Component({
   selector: 'app-apartamentos',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, NumeroBrPipe],
+  imports: [ReactiveFormsModule, RouterLink, ColunaOrdenavel, Icone, DataBrPipe, NumeroBrPipe, ReaisPipe],
   templateUrl: './apartamentos.html',
 })
 export class Apartamentos implements OnInit {
@@ -30,7 +49,7 @@ export class Apartamentos implements OnInit {
   // ---- Ordenação das colunas (fica guardada no navegador) ----
   protected readonly ordem = new Ordenacao<Coluna>(
     'apartamentos',
-    ['numero', 'descricao', 'moradores', 'instalacao', 'situacao'],
+    ['numero', 'descricao', 'moradores', 'instalacao', 'aluguel', 'aluguelDesde', 'condominio', 'iptu', 'internet', 'total', 'situacao'],
     'numero',
   );
   private readonly colunas: Record<Coluna, (a: Apartamento) => Valor> = {
@@ -38,8 +57,30 @@ export class Apartamentos implements OnInit {
     descricao: (a) => a.descricao,
     moradores: (a) => a.qtd_moradores,
     instalacao: (a) => a.instalacao_rge,
+    aluguel: (a) => a.valor_aluguel,
+    aluguelDesde: (a) => a.aluguel_desde, // "AAAA-MM-DD" já ordena certo como texto
+    condominio: (a) => a.valor_condominio,
+    iptu: (a) => a.valor_iptu,
+    internet: (a) => a.valor_internet,
+    total: (a) => totalMensal(a),
     situacao: (a) => (a.ativo ? 0 : 1), // ativos primeiro
   };
+  protected readonly totalMensal = totalMensal;
+
+  /** Soma de cada coluna de valor, para a linha de totais. */
+  protected readonly totais = computed(() => {
+    const ativos = this.apartamentos().filter((a) => a.ativo);
+    const somar = (valor: (a: Apartamento) => number | null) =>
+      ativos.reduce((soma, a) => soma + (valor(a) ?? 0), 0);
+    return {
+      aluguel: somar((a) => a.valor_aluguel),
+      condominio: somar((a) => a.valor_condominio),
+      iptu: somar((a) => a.valor_iptu),
+      internet: somar((a) => a.valor_internet),
+      total: somar(totalMensal),
+    };
+  });
+
   protected readonly apartamentosOrdenados = computed(() =>
     this.ordem.ordenar(this.apartamentos(), this.colunas),
   );

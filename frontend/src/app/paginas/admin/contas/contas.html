@@ -1,10 +1,74 @@
 <div class="cabecalho-pagina">
   <h1>Contas</h1>
   <p>
-    Energia: a conta vai inteira para o apartamento escolhido.
-    Água: a conta do prédio é dividida pelo número de moradores de cada apartamento.
+    Aluguel, condomínio, IPTU e internet: gerados todo mês com os valores de cada apartamento.
+    Luz: só o PDF, enviado para o apartamento (a moradora paga direto à companhia).
+    Água: a taxa de serviço é dividida igualmente entre os apartamentos, e o restante
+    pelo número de moradores de cada um.
   </p>
 </div>
+
+<section class="cartao">
+  <div class="resumo-topo">
+    <h2>Resumo do mês</h2>
+    <div class="campo resumo-mes">
+      <label for="mes_resumo">Mês</label>
+      <input type="month" id="mes_resumo" [value]="mesResumo()" (change)="escolherMesResumo($event)">
+    </div>
+  </div>
+
+  @if (resumo().linhas.length) {
+    <div class="tabela-rolagem">
+      <table class="tabela-resumo">
+        <thead>
+          <tr>
+            <th>Apto</th>
+            <th>Pessoas</th>
+            <th>Aluguel</th>
+            <th>Água</th>
+            <th>Cond.</th>
+            <th>IPTU</th>
+            <th>Internet</th>
+            <th>Total</th>
+            <th>Em aberto</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (linha of resumo().linhas; track linha.apartamento) {
+            <tr>
+              <td><strong>{{ linha.apartamento }}</strong></td>
+              <td>{{ linha.pessoas | numeroBr }}</td>
+              @for (coluna of colunasResumo; track coluna) {
+                <td>{{ linha.valores[coluna] | reais }}</td>
+              }
+              <td><strong>{{ linha.total | reais }}</strong></td>
+              <td>
+                @if (linha.emAberto) {
+                  <span class="etiqueta etiqueta--alerta">{{ linha.emAberto | reais }}</span>
+                } @else {
+                  <span class="etiqueta etiqueta--sucesso">Tudo pago</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td><strong>Total</strong></td>
+            <td>{{ resumo().pessoas | numeroBr }}</td>
+            @for (coluna of colunasResumo; track coluna) {
+              <td><strong>{{ resumo().totais[coluna] | reais }}</strong></td>
+            }
+            <td><strong>{{ resumo().total | reais }}</strong></td>
+            <td><strong>{{ resumo().emAberto | reais }}</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  } @else {
+    <p class="vazio">Nada lançado neste mês.</p>
+  }
+</section>
 
 <div class="grade grade--formulario-largo">
   <section class="cartao">
@@ -19,9 +83,21 @@
         <article class="conta-admin">
           <div class="conta-admin__topo">
             <div>
-              <strong>{{ conta.tipo_nome }} · {{ conta.referencia | mesBr }}</strong>
+              <strong>
+                {{ conta.tipo === 'energia' ? 'Luz' : conta.tipo_nome }} · {{ conta.referencia | mesBr }}
+                @if (conta.apartamento_numero) {
+                  · apto {{ conta.apartamento_numero }}
+                }
+              </strong>
               <div class="dica">
-                Total {{ conta.valor_total | reais }}
+                @if (conta.tipo === 'energia') {
+                  PDF enviado para o apartamento
+                } @else {
+                  Total {{ conta.valor_total | reais }}
+                }
+                @if (conta.taxa_servico) {
+                  (taxa de serviço {{ conta.taxa_servico | reais }})
+                }
                 @if (conta.vencimento) {
                   · vence {{ conta.vencimento | dataBr }}
                 }
@@ -29,9 +105,11 @@
             </div>
 
             <div class="acoes">
-              <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.id)" target="_blank" rel="noopener">
-                Ver PDF
-              </a>
+              @if (conta.tem_pdf) {
+                <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.id)" target="_blank" rel="noopener">
+                  Ver PDF
+                </a>
+              }
               <button type="button" class="botao-icone botao-icone--perigo" title="Excluir" aria-label="Excluir conta"
                       (click)="excluir(conta)">
                 <app-icone nome="excluir" />
@@ -39,6 +117,7 @@
             </div>
           </div>
 
+          @if (conta.tipo !== 'energia') {
           <div class="tabela-rolagem">
             <table>
               <thead>
@@ -46,6 +125,10 @@
                   <th>Apto</th>
                   @if (conta.tipo === 'agua') {
                     <th>Moradores</th>
+                    @if (conta.taxa_servico) {
+                      <th>Taxa</th>
+                      <th>Consumo</th>
+                    }
                   }
                   <th>Valor</th>
                   <th>Situação</th>
@@ -58,6 +141,10 @@
                     <td>{{ cobranca.apartamento_numero }}</td>
                     @if (conta.tipo === 'agua') {
                       <td>{{ cobranca.qtd_moradores | numeroBr }}</td>
+                      @if (conta.taxa_servico) {
+                        <td>{{ cobranca.taxa | reais }}</td>
+                        <td>{{ cobranca.consumo | reais }}</td>
+                      }
                     }
                     <td>{{ cobranca.valor | reais }}</td>
                     <td>
@@ -80,6 +167,7 @@
               </tbody>
             </table>
           </div>
+          }
         </article>
       }
     } @else if (!erroLista()) {
@@ -87,8 +175,43 @@
     }
   </section>
 
+  <div>
   <section class="cartao">
-    <h2>Lançar conta</h2>
+    <h2>Gerar cobranças do mês</h2>
+    <p class="dica">
+      Cria as cobranças de aluguel, condomínio, IPTU e internet de todos os apartamentos ativos,
+      com os valores cadastrados em cada um. Se clicar de novo no mesmo mês, nada é duplicado.
+    </p>
+
+    @if (erroGerar()) {
+      <div class="aviso aviso--erro">{{ erroGerar() }}</div>
+    }
+    @if (resultadoGerar()) {
+      <div class="aviso aviso--sucesso">{{ resultadoGerar() }}</div>
+    }
+
+    <form [formGroup]="formMes" (ngSubmit)="gerarMes()">
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="mes_referencia">Mês</label>
+          <input type="month" id="mes_referencia" formControlName="referencia">
+        </div>
+        <div class="campo">
+          <label for="mes_vencimento">Vencimento</label>
+          <input type="date" id="mes_vencimento" formControlName="vencimento">
+        </div>
+      </div>
+
+      <div class="botoes">
+        <button type="submit" class="botao" [disabled]="gerando()">
+          {{ gerando() ? 'Gerando...' : 'Gerar cobranças' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="cartao">
+    <h2>Enviar conta de luz ou lançar água</h2>
 
     @if (erroFormulario()) {
       <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
@@ -101,7 +224,7 @@
       <div class="campo">
         <label for="tipo">Tipo</label>
         <select id="tipo" formControlName="tipo">
-          <option value="energia">Energia (um apartamento)</option>
+          <option value="energia">Luz (só o PDF, para um apartamento)</option>
           <option value="agua">Água (prédio, dividida)</option>
         </select>
       </div>
@@ -129,10 +252,23 @@
         </div>
       </div>
 
-      <div class="campo">
-        <label for="valor">Valor total</label>
-        <input type="text" id="valor" formControlName="valor" inputmode="decimal" placeholder="Ex.: 87,40">
-      </div>
+      @if (!ehEnergia()) {
+        <div class="campo">
+          <label for="valor">Valor total</label>
+          <input type="text" id="valor" formControlName="valor" inputmode="decimal" placeholder="Ex.: 1.034,12">
+        </div>
+      }
+
+      @if (!ehEnergia()) {
+        <div class="campo">
+          <label for="taxa_servico">Taxa de serviço</label>
+          <input type="text" id="taxa_servico" formControlName="taxa_servico" inputmode="decimal" placeholder="Ex.: 45,00">
+          <div class="dica">
+            Obrigatória. É parte do valor total: dividida igualmente entre todos os apartamentos ativos,
+            e o restante, pelo número de moradores.
+          </div>
+        </div>
+      }
 
       <div class="campo">
         <label for="arquivo">PDF da conta</label>
@@ -142,9 +278,10 @@
 
       <div class="botoes">
         <button type="submit" class="botao" [disabled]="salvando()">
-          {{ salvando() ? 'Enviando...' : 'Lançar conta' }}
+          {{ salvando() ? 'Enviando...' : (ehEnergia() ? 'Enviar conta de luz' : 'Lançar conta de água') }}
         </button>
       </div>
     </form>
   </section>
+  </div>
 </div>

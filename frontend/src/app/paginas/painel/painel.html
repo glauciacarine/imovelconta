@@ -33,6 +33,9 @@
   @if (painel.contas.length) {
     <section class="cartao">
       <h2>Contas</h2>
+      @if (totalEmAberto()) {
+        <p class="dica">Total em aberto: <strong>{{ totalEmAberto() | reais }}</strong></p>
+      }
       <div class="tabela-rolagem">
         <table>
           <thead>
@@ -61,6 +64,9 @@
                   {{ conta.valor | reais }}
                   @if (conta.tipo === 'agua') {
                     <div class="dica">sua parte de {{ conta.valor_total | reais }}</div>
+                    @if (conta.taxa) {
+                      <div class="dica">consumo {{ conta.consumo | reais }} + taxa {{ conta.taxa | reais }}</div>
+                    }
                   }
                 </td>
                 <td>{{ conta.vencimento | dataBr }}</td>
@@ -72,14 +78,40 @@
                   }
                 </td>
                 <td>
-                  <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.conta_id)"
-                     target="_blank" rel="noopener">PDF</a>
+                  @if (conta.tem_pdf) {
+                    <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.conta_id)"
+                       target="_blank" rel="noopener">PDF</a>
+                  }
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+    </section>
+  }
+
+  @if (painel.contas_de_luz.length) {
+    <section class="cartao">
+      <h2>Contas de luz</h2>
+      <p class="dica">Pague direto à companhia de energia.</p>
+      <ul class="lista-itens">
+        @for (luz of painel.contas_de_luz; track luz.conta_id) {
+          <li class="linha-luz">
+            <span>
+              <strong>{{ luz.referencia | mesBr }}</strong>
+              @if (variosApartamentos()) {
+                <span class="dica"> · apto {{ luz.apartamento_numero }}</span>
+              }
+              @if (luz.vencimento) {
+                <span class="dica"> · vence {{ luz.vencimento | dataBr }}</span>
+              }
+            </span>
+            <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(luz.conta_id)"
+               target="_blank" rel="noopener">PDF</a>
+          </li>
+        }
+      </ul>
     </section>
   }
 

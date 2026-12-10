@@ -143,6 +143,17 @@ h2 { font-size: 1.25rem; }
 /* Páginas com formulário mais cheio (ex.: Contas): a coluna da direita fica mais larga */
 .grade--formulario-largo { grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr); }
 
+/* Tabela larga em cima e formulário embaixo (ex.: Apartamentos, que tem muitas colunas) */
+.grade--uma-coluna { grid-template-columns: minmax(0, 1fr); }
+.linha-total td { border-top: 2px solid var(--cor-borda); border-bottom: none; }
+
+/* Tabela com muitas colunas: letra e espaços menores, títulos podem quebrar linha */
+.tabela-compacta { font-size: 0.85rem; }
+.tabela-compacta th, .tabela-compacta td { padding: 8px 6px; }
+.tabela-compacta th { font-size: 0.7rem; }
+.tabela-compacta .ordenar { white-space: normal; }
+.tabela-compacta .etiqueta { font-size: 0.7rem; padding: 1px 6px; }
+
 .vazio {
     color: var(--cor-texto-suave);
     text-align: center;
@@ -345,6 +356,7 @@ form.em-linha { margin: 0; }
    (que têm um tamanho mínimo próprio do navegador) saem para fora do cartão. */
 .linha-campos .campo { flex: 1; min-width: 0; }
 .linha-campos input { min-width: 0; }
+.dica--abaixo-da-linha { margin: -8px 0 16px; }
 .linha-campos .campo--largo { flex: 3; }
 
 /* Endereço no painel */
@@ -419,6 +431,12 @@ textarea { resize: vertical; line-height: 1.5; }
 
 /* ---------- Contas ---------- */
 
+.resumo-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.resumo-topo h2 { margin: 0 0 16px; }
+.resumo-mes { width: 200px; }
+.tabela-resumo td, .tabela-resumo th { padding: 8px; white-space: nowrap; }
+.tabela-resumo tfoot td { border-top: 2px solid var(--cor-borda); border-bottom: none; }
+
 .conta-admin { padding: 16px 0; border-bottom: 1px solid var(--cor-borda); }
 .conta-admin:first-of-type { padding-top: 0; }
 .conta-admin:last-child { border-bottom: none; padding-bottom: 0; }
@@ -432,6 +450,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .conta-admin__topo .acoes { align-items: center; }
 .conta-admin td, .conta-admin th { padding: 8px 10px; }
 .valor-contas { white-space: nowrap; }
+.linha-luz { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
 /* ---------- Página inicial ---------- */
 

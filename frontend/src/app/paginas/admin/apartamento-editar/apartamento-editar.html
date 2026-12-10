@@ -38,6 +38,54 @@
 
     <div class="campo">
       <label class="caixa-selecao">
+        <input type="checkbox" formControlName="divide_taxa_agua">
+        Divide a taxa de serviço da água
+      </label>
+      <div class="dica">
+        Desmarque se este apartamento não deve pagar parte da taxa de serviço (ex.: o condomínio).
+        O consumo de água continua sendo dividido pelo número de moradores.
+      </div>
+    </div>
+
+    <h2 class="subtitulo-secao">Valores mensais</h2>
+    <p class="dica">
+      Cobrados todo mês quando você clica em "Gerar cobranças do mês", na página Contas.
+      Deixe vazio o que este apartamento não paga.
+    </p>
+
+    <div class="linha-campos">
+      <div class="campo">
+        <label for="valor_aluguel">Aluguel</label>
+        <input type="text" inputmode="decimal" id="valor_aluguel" formControlName="valor_aluguel" placeholder="Ex.: 1.200,00">
+      </div>
+      <div class="campo">
+        <label for="aluguel_desde">Aluguel desde</label>
+        <input type="date" id="aluguel_desde" formControlName="aluguel_desde">
+      </div>
+    </div>
+    <div class="dica dica--abaixo-da-linha">Data em que o aluguel passou a ter este valor. Atualize quando reajustar.</div>
+
+    <div class="linha-campos">
+      <div class="campo">
+        <label for="valor_condominio">Condomínio</label>
+        <input type="text" inputmode="decimal" id="valor_condominio" formControlName="valor_condominio" placeholder="Ex.: 150,00">
+      </div>
+      <div class="campo">
+        <label for="valor_iptu">IPTU (parcela mensal)</label>
+        <input type="text" inputmode="decimal" id="valor_iptu" formControlName="valor_iptu" placeholder="Ex.: 45,00">
+      </div>
+    </div>
+
+    <div class="linha-campos">
+      <div class="campo">
+        <label for="valor_internet">Internet</label>
+        <input type="text" inputmode="decimal" id="valor_internet" formControlName="valor_internet" placeholder="Ex.: 60,00">
+      </div>
+      <div class="campo"></div>
+    </div>
+
+    <div class="campo">
+      <label class="caixa-selecao">
         <input type="checkbox" formControlName="ativo">
         Ativo
       </label>

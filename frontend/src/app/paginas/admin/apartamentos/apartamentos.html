@@ -3,7 +3,7 @@
   <p>Cadastre e consulte os apartamentos do prédio.</p>
 </div>
 
-<div class="grade">
+<div class="grade grade--uma-coluna">
   <section class="cartao">
     @if (erroLista()) {
       <div class="aviso aviso--erro">{{ erroLista() }}</div>
@@ -13,22 +13,38 @@
       <p class="vazio">Carregando...</p>
     } @else if (apartamentos().length) {
       <div class="tabela-rolagem">
-        <table>
+        <table class="tabela-compacta">
           <thead>
             <tr>
               <th><app-coluna-ordenavel rotulo="Número" campo="numero" [ordenacao]="ordem" /></th>
-              <th><app-coluna-ordenavel rotulo="Descrição" campo="descricao" [ordenacao]="ordem" /></th>
               <th><app-coluna-ordenavel rotulo="Moradores" campo="moradores" [ordenacao]="ordem" /></th>
-              <th><app-coluna-ordenavel rotulo="Instalação RGE" campo="instalacao" [ordenacao]="ordem" /></th>
-              <th><app-coluna-ordenavel rotulo="Situação" campo="situacao" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Instal. RGE" campo="instalacao" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Aluguel" campo="aluguel" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Desde" campo="aluguelDesde" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Cond." campo="condominio" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="IPTU" campo="iptu" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Internet" campo="internet" [ordenacao]="ordem" /></th>
+              <th><app-coluna-ordenavel rotulo="Total" campo="total" [ordenacao]="ordem" /></th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             @for (apartamento of apartamentosOrdenados(); track apartamento.id) {
               <tr>
-                <td><strong>{{ apartamento.numero }}</strong></td>
-                <td><div class="descricao">{{ apartamento.descricao }}</div></td>                <td>{{ apartamento.qtd_moradores === null ? '–' : (apartamento.qtd_moradores | numeroBr) }}</td>
+                <td>
+                  <strong>{{ apartamento.numero }}</strong>
+                  @if (!apartamento.ativo) {
+                    <span class="etiqueta etiqueta--neutra">Inativo</span>
+                  }
+                  @if (apartamento.descricao) {
+                    <div class="dica">{{ apartamento.descricao }}</div>
+                  }
+                </td>                <td>
+                  {{ apartamento.qtd_moradores === null ? '–' : (apartamento.qtd_moradores | numeroBr) }}
+                  @if (!apartamento.divide_taxa_agua) {
+                    <div class="dica" title="Não divide a taxa de serviço da água">sem taxa da água</div>
+                  }
+                </td>
                 <td>
                   @if (apartamento.instalacao_rge) {
                     {{ apartamento.instalacao_rge }}
@@ -36,13 +52,12 @@
                     <span class="dica">Não informada</span>
                   }
                 </td>
-                <td>
-                  @if (apartamento.ativo) {
-                    <span class="etiqueta etiqueta--sucesso">Ativo</span>
-                  } @else {
-                    <span class="etiqueta etiqueta--neutra">Inativo</span>
-                  }
-                </td>
+                <td class="valor-contas">{{ apartamento.valor_aluguel | reais }}</td>
+                <td class="valor-contas">{{ apartamento.aluguel_desde | dataBr }}</td>
+                <td class="valor-contas">{{ apartamento.valor_condominio | reais }}</td>
+                <td class="valor-contas">{{ apartamento.valor_iptu | reais }}</td>
+                <td class="valor-contas">{{ apartamento.valor_internet | reais }}</td>
+                <td class="valor-contas"><strong>{{ totalMensal(apartamento) | reais }}</strong></td>
                 <td>
                   <div class="acoes">
                     <a [routerLink]="['/admin/apartamentos', apartamento.id]" class="botao-icone"
@@ -59,6 +74,18 @@
               </tr>
             }
           </tbody>
+          <tfoot>
+            <tr class="linha-total">
+              <td colspan="3"><strong>Total (ativos)</strong></td>
+              <td class="valor-contas"><strong>{{ totais().aluguel | reais }}</strong></td>
+              <td></td>
+              <td class="valor-contas"><strong>{{ totais().condominio | reais }}</strong></td>
+              <td class="valor-contas"><strong>{{ totais().iptu | reais }}</strong></td>
+              <td class="valor-contas"><strong>{{ totais().internet | reais }}</strong></td>
+              <td class="valor-contas"><strong>{{ totais().total | reais }}</strong></td>
+              <td></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     } @else {
@@ -66,7 +93,7 @@
     }
   </section>
 
-  <section class="cartao">
+  <section class="cartao cartao--estreito">
     <h2>Novo apartamento</h2>
 
     @if (erroFormulario()) {

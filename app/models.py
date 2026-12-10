@@ -42,6 +42,34 @@ class Apartamento(Base):
         default=True
     )
 
+    # Entra na divisão da taxa de serviço da água (o consumo é sempre pelos moradores).
+    # Ex.: o condomínio paga parte do consumo, mas não divide a taxa.
+    divide_taxa_agua: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    # Valores cobrados todo mês, em centavos (vazio = não cobra).
+    # O IPTU é a parcela mensal.
+    valor_aluguel_centavos: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    aluguel_desde: Mapped[date | None] = mapped_column(Date, nullable=True)  # desde quando vale este valor
+    valor_condominio_centavos: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    valor_iptu_centavos: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    valor_internet_centavos: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    @property
+    def valor_aluguel(self) -> float | None:
+        return None if self.valor_aluguel_centavos is None else self.valor_aluguel_centavos / 100
+
+    @property
+    def valor_condominio(self) -> float | None:
+        return None if self.valor_condominio_centavos is None else self.valor_condominio_centavos / 100
+
+    @property
+    def valor_iptu(self) -> float | None:
+        return None if self.valor_iptu_centavos is None else self.valor_iptu_centavos / 100
+
+    @property
+    def valor_internet(self) -> float | None:
+        return None if self.valor_internet_centavos is None else self.valor_internet_centavos / 100
+
     moradores: Mapped[list["Morador"]] = relationship(
         back_populates="apartamento"
     )
@@ -248,14 +276,31 @@ class PedidoSenha(Base):
 TIPOS_CONTA = {
     "energia": "Energia",
     "agua": "Água",
+    "aluguel": "Aluguel",
+    "condominio": "Condomínio",
+    "iptu": "IPTU",
+    "internet": "Internet",
+}
+
+# Contas de consumo: lançadas com o PDF da empresa
+TIPOS_CONSUMO = ("energia", "agua")
+
+# Cobranças mensais fixas: tipo -> coluna do apartamento com o valor
+TIPOS_FIXOS = {
+    "aluguel": "valor_aluguel_centavos",
+    "condominio": "valor_condominio_centavos",
+    "iptu": "valor_iptu_centavos",
+    "internet": "valor_internet_centavos",
 }
 
 
 class Conta(Base):
-    """Conta de consumo com o PDF.
+    """Uma conta ou cobrança do mês.
 
-    Energia: é de um apartamento só (apartamento_id preenchido).
-    Água: é do prédio todo (apartamento_id vazio) e é dividida entre os apartamentos.
+    Energia: é de um apartamento só (apartamento_id preenchido), com o PDF.
+    Água: é do prédio todo (apartamento_id vazio), com o PDF, e é dividida entre os apartamentos.
+    Aluguel, condomínio, IPTU e internet: uma por tipo e por mês (apartamento_id vazio),
+    sem PDF, com uma cobrança para cada apartamento no valor cadastrado nele.
     """
     __tablename__ = "contas"
 
@@ -268,7 +313,11 @@ class Conta(Base):
     # partes da água sempre fecha com o total, sem erro de arredondamento.
     valor_total_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    # Nome do PDF guardado no servidor (aleatório) e o nome original do arquivo
+    # Água: parte do total que é taxa de serviço (dividida igualmente entre os apartamentos)
+    taxa_servico_centavos: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    # Nome do PDF guardado no servidor (aleatório) e o nome original do arquivo.
+    # Vazio ("") nas cobranças sem PDF (aluguel, condomínio, IPTU, internet).
     arquivo: Mapped[str] = mapped_column(String(64), nullable=False)
     nome_original: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
@@ -286,8 +335,16 @@ class Conta(Base):
         return TIPOS_CONTA.get(self.tipo, self.tipo)
 
     @property
+    def tem_pdf(self) -> bool:
+        return bool(self.arquivo)
+
+    @property
     def valor_total(self) -> float:
         return self.valor_total_centavos / 100
+
+    @property
+    def taxa_servico(self) -> float:
+        return self.taxa_servico_centavos / 100
 
 
 class Cobranca(Base):
@@ -298,6 +355,9 @@ class Cobranca(Base):
     conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), nullable=False)
     apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
     valor_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # Água: quanto do valor é a parte da taxa de serviço (o resto é consumo)
+    taxa_centavos: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     # Água: quantos moradores o apartamento tinha quando a conta foi dividida.
     # Fica guardado porque o número de moradores pode mudar depois.
@@ -312,3 +372,11 @@ class Cobranca(Base):
     @property
     def valor(self) -> float:
         return self.valor_centavos / 100
+
+    @property
+    def taxa(self) -> float:
+        return self.taxa_centavos / 100
+
+    @property
+    def consumo(self) -> float:
+        return (self.valor_centavos - self.taxa_centavos) / 100

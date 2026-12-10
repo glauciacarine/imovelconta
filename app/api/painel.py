@@ -58,7 +58,7 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
     cobrancas = (
         db.query(Cobranca)
         .join(Conta, Conta.id == Cobranca.conta_id)
-        .filter(Cobranca.apartamento_id.in_(ids))
+        .filter(Cobranca.apartamento_id.in_(ids), Conta.tipo != "energia")
         .order_by(Conta.referencia.desc(), Conta.tipo, Cobranca.id)
         .all()
     )
@@ -72,10 +72,30 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
             "vencimento": c.conta.vencimento,
             "apartamento_numero": c.apartamento.numero,
             "valor": c.valor,
+            "taxa": c.taxa,
+            "consumo": c.consumo,
             "valor_total": c.conta.valor_total,
+            "tem_pdf": c.conta.tem_pdf,
             "paga": c.paga,
         }
         for c in cobrancas
+    ]
+
+    # Luz: só os PDFs do(s) apartamento(s) da pessoa, para ver e baixar
+    luz = (
+        db.query(Conta)
+        .filter(Conta.tipo == "energia", Conta.apartamento_id.in_(ids))
+        .order_by(Conta.referencia.desc(), Conta.id.desc())
+        .all()
+    )
+    contas_de_luz = [
+        {
+            "conta_id": c.id,
+            "referencia": c.referencia,
+            "vencimento": c.vencimento,
+            "apartamento_numero": c.apartamento.numero,
+        }
+        for c in luz
     ]
 
     return {
@@ -84,4 +104,5 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
         "endereco": endereco,
         "avisos": avisos,
         "contas": contas,
+        "contas_de_luz": contas_de_luz,
     }

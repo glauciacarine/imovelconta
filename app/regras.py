@@ -5,10 +5,11 @@ as rotas recebem e devolvem os dados, e as regras ficam aqui.
 """
 import unicodedata
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy.orm import Session
 
-from app.models import TIPOS_CONTA, Apartamento, Aviso, Cobranca, Morador, Predio, Usuario, UsuarioApartamento
+from app.models import TIPOS_CONSUMO, Apartamento, Aviso, Cobranca, Morador, Predio, Usuario, UsuarioApartamento
 from app.security import login_valido
 
 
@@ -317,7 +318,7 @@ def mover_aviso(db: Session, aviso_id: int, direcao: str):
 
 def ler_tipo_conta(texto: str | None) -> tuple[str | None, str | None]:
     tipo = (texto or "").strip().lower()
-    if tipo not in TIPOS_CONTA:
+    if tipo not in TIPOS_CONSUMO:
         return None, "Escolha o tipo da conta: energia ou água."
     return tipo, None
 
@@ -350,6 +351,19 @@ def ler_valor_em_centavos(texto) -> tuple[int | None, str | None]:
     return centavos, None
 
 
+def ler_valor_opcional(texto) -> tuple[int | None, str | None]:
+    """Valor que pode ficar vazio (ex.: aluguel do apartamento). Devolve (centavos, erro).
+
+    Vazio ou 0,00 quer dizer "não cobra".
+    """
+    if texto is None or not str(texto).strip():
+        return None, None
+    limpo = str(texto).strip().replace("R$", "").replace(" ", "").replace(".", "").replace(",", "")
+    if limpo and set(limpo) == {"0"}:
+        return None, None  # 0, 0,00, R$ 0,00...
+    return ler_valor_em_centavos(texto)
+
+
 def ler_vencimento(texto: str | None) -> tuple[date | None, str | None]:
     texto = (texto or "").strip()
     if not texto:
@@ -360,34 +374,73 @@ def ler_vencimento(texto: str | None) -> tuple[date | None, str | None]:
         return None, "Data de vencimento inválida."
 
 
-def dividir_conta_de_agua(
-    total_centavos: int, apartamentos: list[Apartamento]
-) -> tuple[list[tuple[Apartamento, int]], str | None]:
-    """Divide a água pelo número de moradores de cada apartamento.
+def repartir_centavos(total_centavos: int, pesos: list[float]) -> list[int]:
+    """Divide um valor em centavos proporcionalmente aos pesos.
 
-    Entram só os apartamentos ativos com moradores. Cada um paga
-    total × (moradores do apartamento ÷ moradores do prédio).
-
-    Os centavos que sobram do arredondamento vão para os apartamentos com
-    a maior "sobra", um centavo para cada. Assim a soma das partes é
-    sempre igual ao total da conta.
+    Cada parte recebe a parte inteira de total × (peso ÷ soma dos pesos).
+    Os centavos que sobram do arredondamento vão, um para cada, para as partes
+    com a maior "sobra" (em caso de empate, para as primeiras da lista).
+    Assim a soma das partes é sempre igual ao total.
     """
-    participantes = [a for a in apartamentos if a.ativo and (a.qtd_moradores or 0) > 0]
-    total_moradores = sum(a.qtd_moradores for a in participantes)
-    if not participantes:
+    soma = sum(pesos)
+    exatos = [total_centavos * peso / soma for peso in pesos]
+    partes = [int(e) for e in exatos]
+    sobra = total_centavos - sum(partes)
+    ordem = sorted(range(len(pesos)), key=lambda i: exatos[i] - partes[i], reverse=True)
+    for i in ordem[:sobra]:
+        partes[i] += 1
+    return partes
+
+
+def arredondar_centavos(valor: float) -> int:
+    """Arredonda para o centavo mais próximo (0,5 sobe), como o Excel faz."""
+    return int(Decimal(str(valor)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def dividir_conta_de_agua(
+    total_centavos: int, taxa_centavos: int, apartamentos: list[Apartamento]
+) -> tuple[list[tuple[Apartamento, int, int]], str | None]:
+    """Divide a conta de água do prédio. Devolve (apartamento, taxa, consumo) para cada um.
+
+    - Taxa de serviço: em partes iguais entre os apartamentos ativos que dividem
+      a taxa (inclusive os vazios). Quem não divide (ex.: o condomínio) não paga taxa.
+    - Consumo (total menos a taxa): pelo número de moradores, entre os
+      apartamentos ativos com moradores (inclusive o condomínio, se tiver).
+
+    O valor de cada apartamento é arredondado para o centavo mais próximo,
+    do mesmo jeito que na planilha de controle. A diferença de poucos
+    centavos entre a soma das partes e a conta não é repassada.
+    """
+    if not 0 <= taxa_centavos <= total_centavos:
+        return [], "A taxa de serviço não pode ser maior que o valor total da conta."
+
+    ativos = sorted((a for a in apartamentos if a.ativo), key=lambda a: chave_numero(a.numero))
+    if not ativos:
+        return [], "Não há apartamentos ativos para dividir a conta."
+
+    consumo_total = total_centavos - taxa_centavos
+    total_moradores = sum(a.qtd_moradores or 0 for a in ativos if (a.qtd_moradores or 0) > 0)
+    if consumo_total > 0 and not total_moradores:
         return [], (
             "Nenhum apartamento ativo tem número de moradores cadastrado. "
             "Preencha em Apartamentos para poder dividir a água."
         )
 
+    dividem_taxa = [a for a in ativos if a.divide_taxa_agua]
+    if taxa_centavos and not dividem_taxa:
+        return [], "Nenhum apartamento ativo está marcado para dividir a taxa de serviço."
+
+    taxa_exata = taxa_centavos / len(dividem_taxa) if dividem_taxa else 0
+    parte_taxa = arredondar_centavos(taxa_exata)
+
     partes = []
-    for apartamento in participantes:
-        exato = total_centavos * apartamento.qtd_moradores / total_moradores
-        partes.append([apartamento, int(exato), exato - int(exato)])
-
-    sobra = total_centavos - sum(p[1] for p in partes)
-    for parte in sorted(partes, key=lambda p: p[2], reverse=True)[:sobra]:
-        parte[1] += 1
-
-    partes.sort(key=lambda p: chave_numero(p[0].numero))
-    return [(apartamento, centavos) for apartamento, centavos, _ in partes], None
+    for apartamento in ativos:
+        taxa_do_apto = taxa_exata if apartamento.divide_taxa_agua else 0
+        moradores = apartamento.qtd_moradores or 0
+        consumo_exato = consumo_total * moradores / total_moradores if moradores > 0 else 0
+        valor = arredondar_centavos(taxa_do_apto + consumo_exato)
+        if valor == 0:
+            continue  # não divide a taxa e não tem moradores: não paga nada
+        taxa = parte_taxa if apartamento.divide_taxa_agua else 0
+        partes.append((apartamento, taxa, valor - taxa))
+    return partes, None

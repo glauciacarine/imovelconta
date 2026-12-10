@@ -1,4 +1,8 @@
-"""Contas de energia e água: lançamento pela administração e PDF para as moradoras."""
+"""Contas e cobranças.
+
+Luz: só o PDF, enviado para o apartamento (a moradora paga direto à companhia).
+Água: PDF e divisão entre os apartamentos. Aluguel, condomínio, IPTU e internet: geradas todo mês.
+"""
 import uuid
 from datetime import date
 
@@ -10,7 +14,7 @@ from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
 from app.config import PASTA_CONTAS, TAMANHO_MAXIMO_PDF
 from app.database import get_db
-from app.models import Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
+from app.models import TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
 from app.regras import (
     chave_numero,
     dividir_conta_de_agua,
@@ -40,6 +44,9 @@ def em_resposta(conta: Conta) -> dict:
         "referencia": conta.referencia,
         "vencimento": conta.vencimento,
         "valor_total": conta.valor_total,
+        "taxa_servico": conta.taxa_servico,
+        "tem_pdf": conta.tem_pdf,
+        "apartamento_numero": conta.apartamento.numero if conta.apartamento else None,
         "nome_original": conta.nome_original,
         "criado_em": conta.criado_em,
         "cobrancas": [
@@ -48,6 +55,8 @@ def em_resposta(conta: Conta) -> dict:
                 "apartamento_id": c.apartamento_id,
                 "apartamento_numero": c.apartamento.numero,
                 "valor": c.valor,
+                "taxa": c.taxa,
+                "consumo": c.consumo,
                 "qtd_moradores": c.qtd_moradores,
                 "paga": c.paga,
                 "paga_em": c.paga_em,
@@ -89,16 +98,18 @@ def listar(db: Session = Depends(get_db)):
 async def lancar(
     tipo: str = Form(...),
     referencia: str = Form(...),
-    valor: str = Form(...),
+    valor: str = Form(""),
     vencimento: str = Form(""),
+    taxa_servico: str = Form(""),
     apartamento_id: int | None = Form(None),
     arquivo: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
     """Lança uma conta com o PDF.
 
-    Energia: a conta inteira fica para o apartamento escolhido.
-    Água: a conta é dividida pelo número de moradores de cada apartamento.
+    Luz: só o PDF, para o apartamento escolhido. Não vira cobrança (sem valor, sem "paga").
+    Água: a taxa de serviço é dividida igualmente entre os apartamentos ativos,
+    e o resto pelo número de moradores de cada apartamento.
     """
     tipo, mensagem = ler_tipo_conta(tipo)
     if mensagem:
@@ -106,25 +117,37 @@ async def lancar(
     referencia, mensagem = ler_referencia(referencia)
     if mensagem:
         erro(mensagem)
-    total, mensagem = ler_valor_em_centavos(valor)
-    if mensagem:
-        erro(mensagem)
+    total = 0
+    if tipo == "agua":
+        total, mensagem = ler_valor_em_centavos(valor)
+        if mensagem:
+            erro(mensagem)
     data_vencimento, mensagem = ler_vencimento(vencimento)
     if mensagem:
         erro(mensagem)
 
     # Confere tudo antes de gravar o arquivo, para não sobrar PDF solto no servidor
+    taxa = 0
     if tipo == "energia":
         apartamento = db.get(Apartamento, apartamento_id) if apartamento_id else None
         if apartamento is None:
-            erro("Escolha o apartamento da conta de energia.")
-        partes = [(apartamento, total, None)]
+            erro("Escolha o apartamento da conta de luz.")
+        partes = []  # luz não gera cobrança: é só o PDF para a moradora
     else:
         apartamento_id = None
-        divisao, mensagem = dividir_conta_de_agua(total, db.query(Apartamento).all())
+        # A conta de água sempre tem taxa de serviço
+        if not taxa_servico.strip():
+            erro("Informe a taxa de serviço da conta de água.")
+        taxa, mensagem = ler_valor_em_centavos(taxa_servico)
+        if mensagem:
+            erro("Taxa de serviço inválida. Use, por exemplo, 45,00.")
+        divisao, mensagem = dividir_conta_de_agua(total, taxa, db.query(Apartamento).all())
         if mensagem:
             erro(mensagem)
-        partes = [(apto, centavos, apto.qtd_moradores) for apto, centavos in divisao]
+        partes = [
+            (apto, parte_taxa + consumo, parte_taxa, apto.qtd_moradores)
+            for apto, parte_taxa, consumo in divisao
+        ]
 
     mesmo_apartamento = (
         Conta.apartamento_id == apartamento_id if apartamento_id else Conta.apartamento_id.is_(None)
@@ -144,16 +167,82 @@ async def lancar(
         referencia=referencia,
         vencimento=data_vencimento,
         valor_total_centavos=total,
+        taxa_servico_centavos=taxa,
         arquivo=nome_arquivo,
         nome_original=(arquivo.filename or "")[:200] or None,
         apartamento_id=apartamento_id,
     )
-    for apto, centavos, qtd in partes:
-        conta.cobrancas.append(Cobranca(apartamento_id=apto.id, valor_centavos=centavos, qtd_moradores=qtd))
+    for apto, centavos, parte_taxa, qtd in partes:
+        conta.cobrancas.append(
+            Cobranca(apartamento_id=apto.id, valor_centavos=centavos, taxa_centavos=parte_taxa, qtd_moradores=qtd)
+        )
 
     db.add(conta)
     db.commit()
     return em_resposta(conta)
+
+
+@router.post("/gerar-mes", response_model=esquemas.GerarMesResultado, status_code=201)
+def gerar_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get_db)):
+    """Cria as cobranças de aluguel, condomínio, IPTU e internet do mês.
+
+    Usa os valores cadastrados em cada apartamento ativo. Um tipo que já foi
+    gerado neste mês é pulado, então dá para clicar de novo sem duplicar.
+    """
+    referencia, mensagem = ler_referencia(dados.referencia)
+    if mensagem:
+        erro(mensagem)
+    data_vencimento, mensagem = ler_vencimento(dados.vencimento)
+    if mensagem:
+        erro(mensagem)
+
+    apartamentos = sorted(
+        db.query(Apartamento).filter(Apartamento.ativo == True).all(),  # noqa: E712
+        key=lambda a: chave_numero(a.numero),
+    )
+
+    criadas, ja_existiam = [], []
+    for tipo, coluna in TIPOS_FIXOS.items():
+        com_valor = [(a, getattr(a, coluna)) for a in apartamentos if getattr(a, coluna)]
+        if not com_valor:
+            continue  # nenhum apartamento cobra este item
+
+        existe = (
+            db.query(Conta)
+            .filter(Conta.tipo == tipo, Conta.referencia == referencia, Conta.apartamento_id.is_(None))
+            .first()
+        )
+        if existe:
+            ja_existiam.append(TIPOS_CONTA[tipo])
+            continue
+
+        conta = Conta(
+            tipo=tipo,
+            referencia=referencia,
+            vencimento=data_vencimento,
+            valor_total_centavos=sum(valor for _, valor in com_valor),
+            arquivo="",  # sem PDF
+            apartamento_id=None,
+        )
+        for apartamento, valor in com_valor:
+            conta.cobrancas.append(Cobranca(apartamento_id=apartamento.id, valor_centavos=valor))
+        db.add(conta)
+        criadas.append(conta)
+
+    if not criadas and not ja_existiam:
+        erro(
+            "Nenhum apartamento ativo tem aluguel, condomínio, IPTU ou internet cadastrado. "
+            "Preencha os valores em Apartamentos."
+        )
+
+    db.commit()
+
+    partes = []
+    if criadas:
+        partes.append("Geradas: " + ", ".join(c.tipo_nome for c in criadas) + ".")
+    if ja_existiam:
+        partes.append("Já existiam neste mês: " + ", ".join(ja_existiam) + ".")
+    return {"contas": [em_resposta(c) for c in criadas], "mensagem": " ".join(partes)}
 
 
 @router.post("/cobrancas/{cobranca_id}/paga", response_model=esquemas.Conta)
@@ -171,11 +260,12 @@ def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depe
 @router.delete("/{conta_id}", response_model=esquemas.Ok)
 def excluir(conta_id: int, db: Session = Depends(get_db)):
     conta = _buscar(db, conta_id)
-    caminho = PASTA_CONTAS / conta.arquivo
+    arquivo = conta.arquivo
 
     db.delete(conta)  # apaga junto as cobranças (cascade)
     db.commit()
-    caminho.unlink(missing_ok=True)
+    if arquivo:  # cobranças de aluguel etc. não têm PDF
+        (PASTA_CONTAS / arquivo).unlink(missing_ok=True)
     return esquemas.Ok()
 
 
@@ -184,19 +274,23 @@ def baixar_pdf(conta_id: int, usuario: Usuario = Depends(usuario_da_api), db: Se
     conta = _buscar(db, conta_id)
 
     if not usuario.administrador:
-        # A moradora só baixa contas que têm cobrança para um apartamento dela
-        permitido = (
+        # A moradora só baixa contas de um apartamento dela:
+        # a luz é do apartamento; as outras, pela cobrança do apartamento.
+        dela = {
+            linha.apartamento_id
+            for linha in db.query(UsuarioApartamento).filter(UsuarioApartamento.usuario_id == usuario.id)
+        }
+        permitido = conta.apartamento_id in dela or (
             db.query(Cobranca)
-            .join(
-                UsuarioApartamento,
-                UsuarioApartamento.apartamento_id == Cobranca.apartamento_id,
-            )
-            .filter(Cobranca.conta_id == conta.id, UsuarioApartamento.usuario_id == usuario.id)
+            .filter(Cobranca.conta_id == conta.id, Cobranca.apartamento_id.in_(dela))
             .first()
+            is not None
         )
-        if permitido is None:
+        if not permitido:
             erro("Conta não encontrada.", 404)  # 404, e não 403: não revela que a conta existe
 
+    if not conta.arquivo:
+        erro("Esta cobrança não tem PDF.", 404)
     caminho = PASTA_CONTAS / conta.arquivo
     if not caminho.is_file():
         erro("O PDF desta conta não foi encontrado no servidor.", 404)
