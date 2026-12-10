@@ -8,6 +8,35 @@ O sistema é dividido em duas partes:
 - **Front-end em Angular** (pasta `frontend/`): todas as telas, que conversam com a API.
   Veja como rodar em [frontend/README.md](frontend/README.md).
 
+O sistema está no ar em um servidor Linux que eu mesma configurei. A infraestrutura (Nginx, systemd, Cloudflare Tunnel, backups) está documentada no repositório [imovelconta-infra](https://github.com/glauciacarine/imovelconta-infra).
+
+## O que o sistema faz
+
+**Administração**
+- Cadastro de apartamentos, com a instalação de energia e a quantidade de moradores de cada um
+- Cadastro de moradores(as), com senha provisória gerada pelo sistema (a pessoa cria a própria senha no primeiro acesso)
+- Contas de energia e água com o PDF:
+  - energia: a conta vai inteira para o apartamento
+  - água: a conta do prédio é dividida pelo número de moradores de cada apartamento, com os centavos sempre fechando com o total
+  - controle de quais partes já foram pagas
+- Avisos para todos ou para um apartamento, com a ordem definida arrastando
+- Itens emprestados (móveis, chaves, controles)
+- Cadastro de administradores
+- Pedidos de "esqueci minha senha"
+
+**Moradores(as)**
+- Painel com as contas do apartamento (valor, vencimento, situação e PDF), itens emprestados, endereço e avisos
+- Cada pessoa só acessa os dados e os PDFs do próprio apartamento
+
+## Segurança
+
+- Senhas guardadas com Argon2
+- Login por cookie de sessão, só por HTTPS em produção
+- A mesma mensagem de erro para usuário inexistente e senha errada, e o "esqueci minha senha" não revela quais e-mails estão cadastrados
+- PDFs guardados fora de qualquer pasta pública, com nome aleatório, e entregues só pela API para quem tem permissão
+- O upload confere se o arquivo é mesmo um PDF, e não só a extensão
+- Limite de tentativas de login no servidor
+
 ## Tecnologias
 
 - Python 3.13
@@ -15,6 +44,7 @@ O sistema é dividido em duas partes:
 - SQLAlchemy + SQLite
 - Pydantic (validação dos dados da API)
 - Argon2 (hash de senhas)
+- python-multipart (upload dos PDFs)
 - Angular + TypeScript (front-end em `frontend/`)
 
 ## Como rodar localmente (Windows)
@@ -84,6 +114,7 @@ app/
 ├── criar_admin.py   # script para criar administrador
 ├── main.py          # aplicação principal (API + entrega do Angular compilado)
 └── api/             # rotas da API JSON (/api)
+arquivos/            # PDFs das contas (criada sozinha; fora do Git)
 frontend/            # front-end em Angular
 ```
 ## Scripts úteis
