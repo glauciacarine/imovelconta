@@ -3,11 +3,16 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  Administradora,
+  AdministradoraCriada,
+  AdministradoraEntrada,
   Apartamento,
   ApartamentoDetalhe,
   ApartamentoEntrada,
   Aviso,
   AvisoEntrada,
+  Conta,
+  ContaEntrada,
   Item,
   ItemEntrada,
   Morador,
@@ -153,5 +158,64 @@ export class ApiService {
 
   excluirAviso(id: number): Observable<unknown> {
     return this.http.delete(`${this.avisos}/${id}`);
+  }
+
+  // ---------- Contas ----------
+
+  private readonly contas = '/api/admin/contas';
+
+  listarContas(): Observable<Conta[]> {
+    return this.http.get<Conta[]>(this.contas);
+  }
+
+  /** Envia a conta com o PDF. Arquivo vai como formulário (multipart), e não como JSON. */
+  lancarConta(dados: ContaEntrada): Observable<Conta> {
+    const form = new FormData();
+    form.append('tipo', dados.tipo);
+    form.append('referencia', dados.referencia);
+    form.append('valor', dados.valor);
+    form.append('vencimento', dados.vencimento);
+    if (dados.apartamento_id !== null) {
+      form.append('apartamento_id', String(dados.apartamento_id));
+    }
+    form.append('arquivo', dados.arquivo);
+    return this.http.post<Conta>(this.contas, form);
+  }
+
+  marcarCobranca(cobrancaId: number, paga: boolean): Observable<Conta> {
+    return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga });
+  }
+
+  excluirConta(id: number): Observable<unknown> {
+    return this.http.delete(`${this.contas}/${id}`);
+  }
+
+  /** Endereço do PDF (serve para a administração e para a moradora). */
+  enderecoDoPdf(contaId: number): string {
+    return `/api/contas/${contaId}/pdf`;
+  }
+
+  // ---------- Administradoras ----------
+
+  private readonly administradoras = '/api/admin/administradoras';
+
+  listarAdministradoras(): Observable<Administradora[]> {
+    return this.http.get<Administradora[]>(this.administradoras);
+  }
+
+  criarAdministradora(dados: AdministradoraEntrada): Observable<AdministradoraCriada> {
+    return this.http.post<AdministradoraCriada>(this.administradoras, dados);
+  }
+
+  atualizarAdministradora(id: number, dados: AdministradoraEntrada): Observable<Administradora> {
+    return this.http.put<Administradora>(`${this.administradoras}/${id}`, dados);
+  }
+
+  alternarAdministradora(id: number): Observable<Administradora> {
+    return this.http.post<Administradora>(`${this.administradoras}/${id}/alternar`, {});
+  }
+
+  senhaProvisoriaDeAdministradora(id: number): Observable<SenhaProvisoria> {
+    return this.http.post<SenhaProvisoria>(`${this.administradoras}/${id}/senha-provisoria`, {});
   }
 }

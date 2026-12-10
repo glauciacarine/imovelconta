@@ -4,7 +4,7 @@ Todas as rotas ficam em /api. O login usa o mesmo cookie de sessão das telas em
 """
 from fastapi import APIRouter
 
-from app.api import apartamentos, auth, avisos, moradores, painel, pedidos, predio
+from app.api import administradoras, apartamentos, auth, avisos, contas, moradores, painel, pedidos, predio
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)
@@ -14,3 +14,6 @@ router.include_router(moradores.router)
 router.include_router(predio.router)
 router.include_router(avisos.router)
 router.include_router(pedidos.router)
+router.include_router(contas.router)
+router.include_router(administradoras.router)
+router.include_router(contas.router_pdf)

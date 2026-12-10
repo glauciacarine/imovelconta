@@ -4,6 +4,9 @@ __pycache__/
 *.db
 .env
 
+# PDFs das contas (têm dados pessoais)
+arquivos/
+
 # Angular
 frontend/node_modules/
 frontend/dist/

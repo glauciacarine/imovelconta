@@ -179,6 +179,57 @@ class MoverAviso(BaseModel):
     direcao: str  # "cima" ou "baixo"
 
 
+# ---------- Administradoras ----------
+
+class Administradora(BaseModel):
+    id: int
+    nome: str
+    email: str | None
+    login: str | None
+    ativo: bool
+    trocar_senha: bool
+    e_voce: bool  # é a pessoa que está logada (não pode desativar a si mesma)
+
+
+class AdministradoraEntrada(BaseModel):
+    nome: str
+    email: str | None = None
+    login: str | None = None
+
+
+class AdministradoraCriada(BaseModel):
+    administradora: Administradora
+    senha: str  # provisória, mostrada uma vez só
+
+
+# ---------- Contas ----------
+
+class Cobranca(BaseModel):
+    id: int
+    apartamento_id: int
+    apartamento_numero: str
+    valor: float
+    qtd_moradores: float | None  # só na água
+    paga: bool
+    paga_em: date | None
+
+
+class Conta(BaseModel):
+    id: int
+    tipo: str
+    tipo_nome: str
+    referencia: str  # "AAAA-MM"
+    vencimento: date | None
+    valor_total: float
+    nome_original: str | None
+    criado_em: datetime
+    cobrancas: list[Cobranca]
+
+
+class MarcarPaga(BaseModel):
+    paga: bool
+
+
 # ---------- Painel do(a) morador(a) ----------
 # Repare: aqui não aparece o número de moradores (qtd_moradores),
 # que é uma informação só da administração.
@@ -214,11 +265,26 @@ class Endereco(Esquema):
     cep_formatado: str
 
 
+class ContaDoMorador(BaseModel):
+    """Uma conta vista pela moradora: o valor é só a parte do apartamento dela."""
+    id: int  # id da cobrança
+    conta_id: int  # usado para baixar o PDF
+    tipo: str
+    tipo_nome: str
+    referencia: str
+    vencimento: date | None
+    apartamento_numero: str
+    valor: float  # a parte do apartamento
+    valor_total: float  # o total da conta (na água, do prédio todo)
+    paga: bool
+
+
 class Painel(BaseModel):
     usuario: UsuarioSessao
     apartamentos: list[ApartamentoDoMorador]
     endereco: Endereco | None
     avisos: list[AvisoDoMorador]
+    contas: list[ContaDoMorador]
 
 
 class Ok(BaseModel):

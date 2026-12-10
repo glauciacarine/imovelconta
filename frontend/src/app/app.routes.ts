@@ -59,9 +59,19 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/admin/morador-editar/morador-editar').then((m) => m.MoradorEditar),
       },
       {
+        path: 'contas',
+        title: 'Contas' + sufixo,
+        loadComponent: () => import('./paginas/admin/contas/contas').then((m) => m.Contas),
+      },
+      {
         path: 'avisos',
         title: 'Avisos' + sufixo,
         loadComponent: () => import('./paginas/admin/avisos/avisos').then((m) => m.Avisos),
+      },
+      {
+        path: 'administradores',
+        title: 'Administradores' + sufixo,
+        loadComponent: () => import('./paginas/admin/administradoras/administradoras').then((m) => m.Administradoras),
       },
       {
         path: 'predio',

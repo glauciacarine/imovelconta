@@ -8,7 +8,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app.models import Apartamento, Aviso, Morador, Predio, Usuario, UsuarioApartamento
+from app.models import TIPOS_CONTA, Apartamento, Aviso, Cobranca, Morador, Predio, Usuario, UsuarioApartamento
 from app.security import login_valido
 
 
@@ -133,6 +133,12 @@ def motivo_para_nao_excluir_apartamento(db: Session, apartamento: Apartamento) -
         return (
             f"O apartamento {apartamento.numero} tem avisos direcionados a ele. "
             "Exclua ou mude esses avisos antes (em Avisos)."
+        )
+
+    if db.query(Cobranca).filter(Cobranca.apartamento_id == apartamento.id).first():
+        return (
+            f"O apartamento {apartamento.numero} tem contas lançadas. "
+            "Para não perder o histórico, desative o apartamento em vez de excluir."
         )
 
     if apartamento.itens:
@@ -305,3 +311,83 @@ def mover_aviso(db: Session, aviso_id: int, direcao: str):
         if 0 <= vizinho < len(avisos):
             avisos[indice], avisos[vizinho] = avisos[vizinho], avisos[indice]
             renumerar(avisos)
+
+
+# ---------- Contas ----------
+
+def ler_tipo_conta(texto: str | None) -> tuple[str | None, str | None]:
+    tipo = (texto or "").strip().lower()
+    if tipo not in TIPOS_CONTA:
+        return None, "Escolha o tipo da conta: energia ou água."
+    return tipo, None
+
+
+def ler_referencia(texto: str | None) -> tuple[str | None, str | None]:
+    """Mês da conta no formato "AAAA-MM" (é o que o campo de mês do navegador envia)."""
+    texto = (texto or "").strip()
+    try:
+        ano, mes = texto.split("-")
+        if len(ano) == 4 and 1 <= int(mes) <= 12:
+            return f"{int(ano):04d}-{int(mes):02d}", None
+    except ValueError:
+        pass
+    return None, "Informe o mês da conta."
+
+
+def ler_valor_em_centavos(texto) -> tuple[int | None, str | None]:
+    """Converte "87,40", "1.234,56" ou "87.40" em centavos (8740)."""
+    texto = "" if texto is None else str(texto).strip().replace("R$", "").replace(" ", "")
+    if not texto:
+        return None, "Informe o valor da conta."
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")  # formato brasileiro
+    try:
+        centavos = round(float(texto) * 100)
+    except ValueError:
+        return None, "Valor inválido. Use, por exemplo, 87,40."
+    if not 0 < centavos <= 10_000_000:
+        return None, "O valor deve ser maior que zero."
+    return centavos, None
+
+
+def ler_vencimento(texto: str | None) -> tuple[date | None, str | None]:
+    texto = (texto or "").strip()
+    if not texto:
+        return None, None
+    try:
+        return date.fromisoformat(texto), None
+    except ValueError:
+        return None, "Data de vencimento inválida."
+
+
+def dividir_conta_de_agua(
+    total_centavos: int, apartamentos: list[Apartamento]
+) -> tuple[list[tuple[Apartamento, int]], str | None]:
+    """Divide a água pelo número de moradores de cada apartamento.
+
+    Entram só os apartamentos ativos com moradores. Cada um paga
+    total × (moradores do apartamento ÷ moradores do prédio).
+
+    Os centavos que sobram do arredondamento vão para os apartamentos com
+    a maior "sobra", um centavo para cada. Assim a soma das partes é
+    sempre igual ao total da conta.
+    """
+    participantes = [a for a in apartamentos if a.ativo and (a.qtd_moradores or 0) > 0]
+    total_moradores = sum(a.qtd_moradores for a in participantes)
+    if not participantes:
+        return [], (
+            "Nenhum apartamento ativo tem número de moradores cadastrado. "
+            "Preencha em Apartamentos para poder dividir a água."
+        )
+
+    partes = []
+    for apartamento in participantes:
+        exato = total_centavos * apartamento.qtd_moradores / total_moradores
+        partes.append([apartamento, int(exato), exato - int(exato)])
+
+    sobra = total_centavos - sum(p[1] for p in partes)
+    for parte in sorted(partes, key=lambda p: p[2], reverse=True)[:sobra]:
+        parte[1] += 1
+
+    partes.sort(key=lambda p: chave_numero(p[0].numero))
+    return [(apartamento, centavos) for apartamento, centavos, _ in partes], None

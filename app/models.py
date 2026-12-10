@@ -242,3 +242,73 @@ class PedidoSenha(Base):
     atendido: Mapped[bool] = mapped_column(Boolean, default=False)
 
     usuario: Mapped["Usuario"] = relationship()
+
+
+# Tipos de conta: código guardado no banco -> nome mostrado na tela
+TIPOS_CONTA = {
+    "energia": "Energia",
+    "agua": "Água",
+}
+
+
+class Conta(Base):
+    """Conta de consumo com o PDF.
+
+    Energia: é de um apartamento só (apartamento_id preenchido).
+    Água: é do prédio todo (apartamento_id vazio) e é dividida entre os apartamentos.
+    """
+    __tablename__ = "contas"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    tipo: Mapped[str] = mapped_column(String(10), nullable=False)
+    referencia: Mapped[str] = mapped_column(String(7), nullable=False)  # mês da conta, "AAAA-MM"
+    vencimento: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    # Valores em centavos (8740 = R$ 87,40). Com número inteiro, a soma das
+    # partes da água sempre fecha com o total, sem erro de arredondamento.
+    valor_total_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # Nome do PDF guardado no servidor (aleatório) e o nome original do arquivo
+    arquivo: Mapped[str] = mapped_column(String(64), nullable=False)
+    nome_original: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    apartamento_id: Mapped[int | None] = mapped_column(ForeignKey("apartamentos.id"), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    apartamento: Mapped["Apartamento"] = relationship()
+    cobrancas: Mapped[list["Cobranca"]] = relationship(
+        back_populates="conta",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def tipo_nome(self) -> str:
+        return TIPOS_CONTA.get(self.tipo, self.tipo)
+
+    @property
+    def valor_total(self) -> float:
+        return self.valor_total_centavos / 100
+
+
+class Cobranca(Base):
+    """A parte de uma conta que um apartamento paga para a administração."""
+    __tablename__ = "cobrancas"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), nullable=False)
+    apartamento_id: Mapped[int] = mapped_column(ForeignKey("apartamentos.id"), nullable=False)
+    valor_centavos: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # Água: quantos moradores o apartamento tinha quando a conta foi dividida.
+    # Fica guardado porque o número de moradores pode mudar depois.
+    qtd_moradores: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    paga: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    paga_em: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    conta: Mapped["Conta"] = relationship(back_populates="cobrancas")
+    apartamento: Mapped["Apartamento"] = relationship()
+
+    @property
+    def valor(self) -> float:
+        return self.valor_centavos / 100

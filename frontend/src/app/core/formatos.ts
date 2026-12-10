@@ -32,3 +32,27 @@ export class DataHoraPipe implements PipeTransform {
     return `${dia}/${mes}/${ano} às ${hora.slice(0, 5)}`;
   }
 }
+
+/** 87.4 → "R$ 87,40". */
+@Pipe({ name: 'reais' })
+export class ReaisPipe implements PipeTransform {
+  transform(valor: number | null | undefined): string {
+    if (valor === null || valor === undefined) return '';
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+}
+
+const MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
+/** "2026-11" → "novembro/2026". */
+@Pipe({ name: 'mesBr' })
+export class MesBrPipe implements PipeTransform {
+  transform(valor: string | null | undefined): string {
+    if (!valor) return '';
+    const [ano, mes] = valor.split('-');
+    return `${MESES[Number(mes) - 1] ?? mes}/${ano}`;
+  }
+}

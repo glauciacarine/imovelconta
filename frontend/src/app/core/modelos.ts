@@ -139,6 +139,78 @@ export interface AvisoEntrada {
   apartamento_id: number | null; // null = para todos
 }
 
+// ---------- Administradoras ----------
+
+export interface Administradora {
+  id: number;
+  nome: string;
+  email: string | null;
+  login: string | null;
+  ativo: boolean;
+  trocar_senha: boolean;
+  e_voce: boolean; // é quem está logada
+}
+
+export interface AdministradoraEntrada {
+  nome: string;
+  email: string;
+  login: string;
+}
+
+export interface AdministradoraCriada {
+  administradora: Administradora;
+  senha: string; // provisória, aparece uma vez só
+}
+
+// ---------- Contas ----------
+
+export type TipoConta = 'energia' | 'agua';
+
+export interface Cobranca {
+  id: number;
+  apartamento_id: number;
+  apartamento_numero: string;
+  valor: number;
+  qtd_moradores: number | null; // só na água
+  paga: boolean;
+  paga_em: string | null;
+}
+
+export interface Conta {
+  id: number;
+  tipo: TipoConta;
+  tipo_nome: string;
+  referencia: string; // "AAAA-MM"
+  vencimento: string | null;
+  valor_total: number;
+  nome_original: string | null;
+  criado_em: string;
+  cobrancas: Cobranca[];
+}
+
+export interface ContaEntrada {
+  tipo: TipoConta;
+  referencia: string;
+  valor: string; // texto, para aceitar "87,40"
+  vencimento: string;
+  apartamento_id: number | null; // só na energia
+  arquivo: File;
+}
+
+/** Conta vista pela moradora: o valor é a parte do apartamento dela. */
+export interface ContaDoMorador {
+  id: number;
+  conta_id: number;
+  tipo: TipoConta;
+  tipo_nome: string;
+  referencia: string;
+  vencimento: string | null;
+  apartamento_numero: string;
+  valor: number;
+  valor_total: number;
+  paga: boolean;
+}
+
 // ---------- Painel do(a) morador(a) ----------
 
 export interface Painel {
@@ -150,4 +222,5 @@ export interface Painel {
   }[];
   endereco: Omit<Predio, 'cep' | 'preenchido'> | null;
   avisos: Pick<Aviso, 'id' | 'titulo' | 'texto' | 'criado_em'>[];
+  contas: ContaDoMorador[];
 }

@@ -140,6 +140,9 @@ h2 { font-size: 1.25rem; }
 
 .grade > * { min-width: 0; }
 
+/* Páginas com formulário mais cheio (ex.: Contas): a coluna da direita fica mais larga */
+.grade--formulario-largo { grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr); }
+
 .vazio {
     color: var(--cor-texto-suave);
     text-align: center;
@@ -400,6 +403,22 @@ textarea { resize: vertical; line-height: 1.5; }
 .aviso-admin--arrastando { opacity: 0.4; background: var(--cor-primaria-clara); }
 .botao-icone:disabled { opacity: 0.35; cursor: default; }
 .botao-icone:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); background: #fff; }
+
+/* ---------- Contas ---------- */
+
+.conta-admin { padding: 16px 0; border-bottom: 1px solid var(--cor-borda); }
+.conta-admin:first-of-type { padding-top: 0; }
+.conta-admin:last-child { border-bottom: none; padding-bottom: 0; }
+.conta-admin__topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.conta-admin__topo .acoes { align-items: center; }
+.conta-admin td, .conta-admin th { padding: 8px 10px; }
+.valor-contas { white-space: nowrap; }
 
 /* ---------- Página inicial ---------- */
 

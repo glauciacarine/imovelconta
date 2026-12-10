@@ -21,6 +21,59 @@
     }
   </section>
 
+  @if (painel.contas.length) {
+    <section class="cartao">
+      <h2>Contas</h2>
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th>Conta</th>
+              @if (variosApartamentos()) {
+                <th>Apto</th>
+              }
+              <th>Valor</th>
+              <th>Vencimento</th>
+              <th>Situação</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (conta of painel.contas; track conta.id) {
+              <tr>
+                <td>
+                  {{ conta.tipo_nome }}
+                  <div class="dica">{{ conta.referencia | mesBr }}</div>
+                </td>
+                @if (variosApartamentos()) {
+                  <td>{{ conta.apartamento_numero }}</td>
+                }
+                <td class="valor-contas">
+                  {{ conta.valor | reais }}
+                  @if (conta.tipo === 'agua') {
+                    <div class="dica">sua parte de {{ conta.valor_total | reais }}</div>
+                  }
+                </td>
+                <td>{{ conta.vencimento | dataBr }}</td>
+                <td>
+                  @if (conta.paga) {
+                    <span class="etiqueta etiqueta--sucesso">Paga</span>
+                  } @else {
+                    <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                  }
+                </td>
+                <td>
+                  <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.conta_id)"
+                     target="_blank" rel="noopener">PDF</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
   @if (apartamentosComItens().length) {
     <section class="cartao">
       <h2>Itens emprestados</h2>

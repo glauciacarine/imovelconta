@@ -2,18 +2,18 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 
 import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
-import { DataBrPipe } from '../../core/formatos';
+import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
 import { Painel } from '../../core/modelos';
 
-/** Painel do(a) morador(a): apartamento, itens emprestados, endereço e avisos. */
+/** Painel do(a) morador(a): apartamento, contas, itens emprestados, endereço e avisos. */
 @Component({
   selector: 'app-painel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataBrPipe],
+  imports: [DataBrPipe, MesBrPipe, ReaisPipe],
   templateUrl: './painel.html',
 })
 export class PainelMorador implements OnInit {
-  private readonly api = inject(ApiService);
+  protected readonly api = inject(ApiService);
 
   protected readonly dados = signal<Painel | null>(null);
   protected readonly erro = signal<string | null>(null);
@@ -23,6 +23,9 @@ export class PainelMorador implements OnInit {
   protected readonly apartamentosComItens = computed(
     () => this.dados()?.apartamentos.filter((a) => a.itens.length > 0) ?? [],
   );
+
+  /** Mostra o número do apartamento nas contas só quando a pessoa tem mais de um. */
+  protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
 
   ngOnInit(): void {
     this.api.painel().subscribe({

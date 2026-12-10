@@ -1,0 +1,150 @@
+<div class="cabecalho-pagina">
+  <h1>Contas</h1>
+  <p>
+    Energia: a conta vai inteira para o apartamento escolhido.
+    Água: a conta do prédio é dividida pelo número de moradores de cada apartamento.
+  </p>
+</div>
+
+<div class="grade grade--formulario-largo">
+  <section class="cartao">
+    @if (erroLista()) {
+      <div class="aviso aviso--erro">{{ erroLista() }}</div>
+    }
+
+    @if (contas().length) {
+      <p class="dica">Em aberto: <strong>{{ emAberto() | reais }}</strong></p>
+
+      @for (conta of contas(); track conta.id) {
+        <article class="conta-admin">
+          <div class="conta-admin__topo">
+            <div>
+              <strong>{{ conta.tipo_nome }} · {{ conta.referencia | mesBr }}</strong>
+              <div class="dica">
+                Total {{ conta.valor_total | reais }}
+                @if (conta.vencimento) {
+                  · vence {{ conta.vencimento | dataBr }}
+                }
+              </div>
+            </div>
+
+            <div class="acoes">
+              <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.id)" target="_blank" rel="noopener">
+                Ver PDF
+              </a>
+              <button type="button" class="botao-icone botao-icone--perigo" title="Excluir" aria-label="Excluir conta"
+                      (click)="excluir(conta)">
+                <app-icone nome="excluir" />
+              </button>
+            </div>
+          </div>
+
+          <div class="tabela-rolagem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Apto</th>
+                  @if (conta.tipo === 'agua') {
+                    <th>Moradores</th>
+                  }
+                  <th>Valor</th>
+                  <th>Situação</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (cobranca of conta.cobrancas; track cobranca.id) {
+                  <tr>
+                    <td>{{ cobranca.apartamento_numero }}</td>
+                    @if (conta.tipo === 'agua') {
+                      <td>{{ cobranca.qtd_moradores | numeroBr }}</td>
+                    }
+                    <td>{{ cobranca.valor | reais }}</td>
+                    <td>
+                      @if (cobranca.paga) {
+                        <span class="etiqueta etiqueta--sucesso">Paga</span>
+                        @if (cobranca.paga_em) {
+                          <span class="dica"> em {{ cobranca.paga_em | dataBr }}</span>
+                        }
+                      } @else {
+                        <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                      }
+                    </td>
+                    <td>
+                      <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcar(cobranca)">
+                        {{ cobranca.paga ? 'Desfazer' : 'Marcar paga' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+      }
+    } @else if (!erroLista()) {
+      <p class="vazio">Nenhuma conta lançada.</p>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>Lançar conta</h2>
+
+    @if (erroFormulario()) {
+      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
+    }
+    @if (lancada()) {
+      <div class="aviso aviso--sucesso">Conta lançada.</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="lancar(campoArquivo)">
+      <div class="campo">
+        <label for="tipo">Tipo</label>
+        <select id="tipo" formControlName="tipo">
+          <option value="energia">Energia (um apartamento)</option>
+          <option value="agua">Água (prédio, dividida)</option>
+        </select>
+      </div>
+
+      @if (ehEnergia()) {
+        <div class="campo">
+          <label for="apartamento_id">Apartamento</label>
+          <select id="apartamento_id" formControlName="apartamento_id">
+            <option [ngValue]="null">Escolha...</option>
+            @for (apartamento of apartamentosAtivos(); track apartamento.id) {
+              <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
+            }
+          </select>
+        </div>
+      }
+
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="referencia">Mês da conta</label>
+          <input type="month" id="referencia" formControlName="referencia">
+        </div>
+        <div class="campo">
+          <label for="vencimento">Vencimento</label>
+          <input type="date" id="vencimento" formControlName="vencimento">
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="valor">Valor total</label>
+        <input type="text" id="valor" formControlName="valor" inputmode="decimal" placeholder="Ex.: 87,40">
+      </div>
+
+      <div class="campo">
+        <label for="arquivo">PDF da conta</label>
+        <input type="file" id="arquivo" accept="application/pdf,.pdf" #campoArquivo (change)="escolherArquivo($event)">
+        <div class="dica">Até 10 MB.</div>
+      </div>
+
+      <div class="botoes">
+        <button type="submit" class="botao" [disabled]="salvando()">
+          {{ salvando() ? 'Enviando...' : 'Lançar conta' }}
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
