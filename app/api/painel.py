@@ -72,10 +72,12 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
             "vencimento": c.conta.vencimento,
             "apartamento_numero": c.apartamento.numero,
             "valor": c.valor,
-            "taxa": c.taxa,
-            "consumo": c.consumo,
-            "valor_total": c.conta.valor_total,
-            "tem_pdf": c.conta.tem_pdf,
+            # A moradora vê só a parte dela: a água num valor só (consumo + taxa juntos),
+            # sem o total do prédio e sem o PDF da conta de água.
+            "taxa": 0,
+            "consumo": 0,
+            "valor_total": c.valor,
+            "tem_pdf": False,
             "paga": c.paga,
         }
         for c in cobrancas

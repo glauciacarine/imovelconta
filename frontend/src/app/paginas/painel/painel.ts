@@ -5,17 +5,46 @@ import { Icone } from '../../compartilhado/icone';
 import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
-import { Painel } from '../../core/modelos';
+import { ContaDoMorador, Painel, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
 
-/** Cartão de aluguel ou internet no topo do painel. */
+/** Cobrança única do mês de um apartamento: aluguel + água + condomínio + IPTU. */
+export interface CobrancaDoMes {
+  referencia: string;
+  apartamento: string;
+  itens: ContaDoMorador[];
+  total: number;
+  aberto: number;
+  vencimento: string | null;
+}
+
+/** Uma linha do histórico: a cobrança do mês ou a internet (cobrada separada). */
+export interface LinhaHistorico {
+  chave: string;
+  nome: string;
+  referencia: string;
+  apartamento: string;
+  valor: number;
+  vencimento: string | null;
+  paga: boolean;
+  aberto: number;
+  itens: ContaDoMorador[]; // o detalhe da cobrança do mês (vazio na internet)
+}
+
+function somar(a: number, b: number): number {
+  return Math.round(a * 100 + b * 100) / 100;
+}
+
+/** Cartão do topo do painel: a cobrança do mês ou a internet. */
 export interface ProximoPagamento {
   tipo: 'aluguel' | 'internet';
   nome: string;
+  itens: ContaDoMorador[];
   apartamento: string;
   referencia: string | null; // null = cobrança do mês ainda não gerada
   valor: number;
   vencimento: string | null;
   paga: boolean;
+  aberto: number; // quanto falta pagar
 }
 
 /** Painel do(a) morador(a): apartamento, contas, itens emprestados, endereço e avisos. */
@@ -48,35 +77,97 @@ export class PainelMorador implements OnInit {
   /** Mostra o número do apartamento nas contas só quando a pessoa tem mais de um. */
   protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
 
+  /** Cobranças do mês (aluguel + água + condomínio + IPTU), das mais recentes para as mais antigas. */
+  protected readonly cobrancasDoMes = computed<CobrancaDoMes[]>(() => {
+    const grupos = new Map<string, CobrancaDoMes>();
+    for (const conta of this.dados()?.contas ?? []) {
+      if (!TIPOS_COBRANCA_DO_MES.includes(conta.tipo)) continue;
+      const chave = `${conta.referencia}|${conta.apartamento_numero}`;
+      let grupo = grupos.get(chave);
+      if (!grupo) {
+        grupo = { referencia: conta.referencia, apartamento: conta.apartamento_numero, itens: [], total: 0, aberto: 0, vencimento: null };
+        grupos.set(chave, grupo);
+      }
+      grupo.itens.push(conta);
+      grupo.total = somar(grupo.total, conta.valor);
+      if (!conta.paga) grupo.aberto = somar(grupo.aberto, conta.valor);
+    }
+    // Ordem em que a moradora vê o detalhe: aluguel + água + IPTU + condomínio
+    const ordem = ['aluguel', 'agua', 'iptu', 'condominio'];
+    for (const grupo of grupos.values()) {
+      grupo.itens.sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo));
+      // Um vencimento para o mês todo: o das cobranças geradas (o da água é o da Corsan)
+      grupo.vencimento =
+        (grupo.itens.find((c) => c.tipo !== 'agua' && c.vencimento) ?? grupo.itens.find((c) => c.vencimento))?.vencimento ?? null;
+    }
+    return [...grupos.values()].sort((a, b) => b.referencia.localeCompare(a.referencia));
+  });
+
+  /** Histórico: a cobrança do mês e a internet, das mais recentes para as mais antigas. */
+  protected readonly historico = computed<LinhaHistorico[]>(() => {
+    const linhas: LinhaHistorico[] = this.cobrancasDoMes().map((g) => ({
+      chave: `mes-${g.referencia}-${g.apartamento}`,
+      nome: 'Cobrança do mês',
+      referencia: g.referencia,
+      apartamento: g.apartamento,
+      valor: g.total,
+      vencimento: g.vencimento,
+      paga: g.aberto === 0,
+      aberto: g.aberto,
+      itens: g.itens,
+    }));
+    for (const conta of this.dados()?.contas ?? []) {
+      if (conta.tipo !== 'internet') continue;
+      linhas.push({
+        chave: `internet-${conta.id}`,
+        nome: 'Internet',
+        referencia: conta.referencia,
+        apartamento: conta.apartamento_numero,
+        valor: conta.valor,
+        vencimento: conta.vencimento,
+        paga: conta.paga,
+        aberto: conta.paga ? 0 : conta.valor,
+        itens: [],
+      });
+    }
+    return linhas.sort((a, b) => b.referencia.localeCompare(a.referencia) || (a.nome === 'Internet' ? 1 : -1));
+  });
+
   /**
-   * Aluguel e internet: a cobrança mais recente de cada apartamento.
+   * Topo do painel: a cobrança do mês mais recente e a internet de cada apartamento.
    * Se ainda não foi gerada nenhuma, mostra o valor mensal cadastrado no apartamento.
    */
   protected readonly proximos = computed<ProximoPagamento[]>(() => {
     const painel = this.dados();
     if (!painel) return [];
 
-    const tipos = [
-      { tipo: 'aluguel' as const, nome: 'Aluguel', valorMensal: (a: Painel['apartamentos'][number]) => a.valor_aluguel },
-      { tipo: 'internet' as const, nome: 'Internet', valorMensal: (a: Painel['apartamentos'][number]) => a.valor_internet },
-    ];
-
     const cartoes: ProximoPagamento[] = [];
     for (const apartamento of painel.apartamentos) {
-      for (const { tipo, nome, valorMensal } of tipos) {
-        // As contas já vêm das mais recentes para as mais antigas
-        const ultima = painel.contas.find((c) => c.tipo === tipo && c.apartamento_numero === apartamento.numero);
-        if (ultima) {
-          cartoes.push({
-            tipo, nome, apartamento: apartamento.numero,
-            referencia: ultima.referencia, valor: ultima.valor, vencimento: ultima.vencimento, paga: ultima.paga,
-          });
-        } else if (valorMensal(apartamento)) {
-          cartoes.push({
-            tipo, nome, apartamento: apartamento.numero,
-            referencia: null, valor: valorMensal(apartamento)!, vencimento: null, paga: false,
-          });
-        }
+      const mes = this.cobrancasDoMes().find((g) => g.apartamento === apartamento.numero);
+      if (mes) {
+        cartoes.push({
+          tipo: 'aluguel', nome: 'Cobrança', itens: mes.itens, apartamento: apartamento.numero,
+          referencia: mes.referencia, valor: mes.total, vencimento: mes.vencimento, paga: mes.aberto === 0, aberto: mes.aberto,
+        });
+      } else if (apartamento.valor_aluguel) {
+        cartoes.push({
+          tipo: 'aluguel', nome: 'Aluguel', itens: [], apartamento: apartamento.numero,
+          referencia: null, valor: apartamento.valor_aluguel, vencimento: null, paga: false, aberto: 0,
+        });
+      }
+
+      const internet = painel.contas.find((c) => c.tipo === 'internet' && c.apartamento_numero === apartamento.numero);
+      if (internet) {
+        cartoes.push({
+          tipo: 'internet', nome: 'Internet', itens: [], apartamento: apartamento.numero,
+          referencia: internet.referencia, valor: internet.valor, vencimento: internet.vencimento, paga: internet.paga,
+          aberto: internet.paga ? 0 : internet.valor,
+        });
+      } else if (apartamento.valor_internet) {
+        cartoes.push({
+          tipo: 'internet', nome: 'Internet', itens: [], apartamento: apartamento.numero,
+          referencia: null, valor: apartamento.valor_internet, vencimento: null, paga: false, aberto: 0,
+        });
       }
     }
     return cartoes;
@@ -84,7 +175,7 @@ export class PainelMorador implements OnInit {
 
   /** Soma do que ainda falta pagar. */
   protected readonly totalEmAberto = computed(() =>
-    (this.dados()?.contas ?? []).filter((c) => !c.paga).reduce((soma, c) => soma + c.valor, 0),
+    (this.dados()?.contas ?? []).filter((c) => !c.paga).reduce((soma, c) => somar(soma, c.valor), 0),
   );
 
   ngOnInit(): void {

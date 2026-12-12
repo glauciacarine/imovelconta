@@ -6,11 +6,12 @@ import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
-import { Apartamento, Cobranca, Conta, LeituraAgua } from '../../../core/modelos';
+import { Apartamento, Cobranca, Conta, LeituraAgua, TIPOS_COBRANCA_DO_MES } from '../../../core/modelos';
+import { ordenarLista } from '../../../core/ordenacao';
 
-/** Colunas do resumo, na ordem da planilha de controle. */
-const COLUNAS_RESUMO = ['aluguel', 'agua', 'condominio', 'iptu', 'internet'] as const;
-type ColunaResumo = (typeof COLUNAS_RESUMO)[number];
+/** Colunas da cobrança única do mês, na ordem da planilha de controle. */
+const COLUNAS_MES = ['aluguel', 'agua', 'condominio', 'iptu'] as const;
+type ColunaMes = (typeof COLUNAS_MES)[number];
 
 interface ResultadoLote {
   arquivo: string;
@@ -18,19 +19,32 @@ interface ResultadoLote {
   mensagem: string;
 }
 
+/** Uma linha do resumo: um apartamento no mês escolhido. */
 interface LinhaResumo {
-  apartamento: string;
+  apartamentoId: number;
+  numero: string;
+  descricao: string | null;
+  ativo: boolean;
   pessoas: number | null;
-  valores: Partial<Record<ColunaResumo, number>>;
-  total: number;
-  emAberto: number;
+  valores: Partial<Record<ColunaMes, number>>;
+  totalMes: number; // aluguel + água + condomínio + IPTU: a cobrança única
+  abertoMes: number; // quanto da cobrança do mês falta pagar
+  pagoEm: string | null; // quando a cobrança do mês foi paga
+  internet: Cobranca | null; // cobrada separada
 }
-import { ordenarLista } from '../../../core/ordenacao';
 
 /** Mês atual no formato "AAAA-MM". Tudo de um mês (aluguel, água, luz...) fica no mesmo mês. */
 function mesAtual(): string {
   const hoje = new Date();
   return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function ordenarContas(lista: Conta[]): Conta[] {
+  return lista.sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id);
+}
+
+function somar(a: number, b: number): number {
+  return Math.round(a * 100 + b * 100) / 100;
 }
 
 @Component({
@@ -41,66 +55,98 @@ function mesAtual(): string {
 })
 export class Contas implements OnInit {
   protected readonly api = inject(ApiService);
+  private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly contas = signal<Conta[]>([]);
   protected readonly apartamentos = signal<Apartamento[]>([]);
-  protected readonly arquivo = signal<File | null>(null);
   protected readonly erroLista = signal<string | null>(null);
-  protected readonly erroFormulario = signal<string | null>(null);
-  protected readonly salvando = signal(false);
-  protected readonly lancada = signal(false);
-  protected readonly gerando = signal(false);
-  protected readonly resultadoGerar = signal<string | null>(null);
-  protected readonly erroGerar = signal<string | null>(null);
 
   /** Para a conta de luz: todos, até os inativos (apartamento vazio também recebe conta). */
   protected readonly todosApartamentos = computed(() => ordenarLista(this.apartamentos(), (a) => a.numero, 'asc'));
 
-  /** Soma do que ainda falta receber, para mostrar no topo. */
-  protected readonly emAberto = computed(() =>
-    this.contas()
-      .filter((c) => c.tipo !== 'energia')
-      .flatMap((c) => c.cobrancas)
-      .filter((c) => !c.paga)
-      .reduce((soma, c) => soma + c.valor, 0),
-  );
+  ngOnInit(): void {
+    this.api.listarApartamentos().subscribe((lista) => this.apartamentos.set(lista));
+    this.api.listarContas().subscribe({
+      next: (lista) => this.contas.set(lista),
+      error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
 
-  // ---------- Resumo do mês (uma linha por apartamento, como a planilha) ----------
+  private incluirContas(novas: Conta[]): void {
+    const ids = new Set(novas.map((c) => c.id));
+    this.contas.update((lista) => ordenarContas([...novas, ...lista.filter((c) => !ids.has(c.id))]));
+  }
 
-  protected readonly colunasResumo = COLUNAS_RESUMO;
+  // ---------- Resumo do mês: a cobrança única de cada apartamento ----------
+
+  protected readonly colunasMes = COLUNAS_MES;
   protected readonly mesResumo = signal(mesAtual());
 
-  protected readonly resumo = computed(() => {
-    const linhas = new Map<string, LinhaResumo>();
+  protected readonly contasDoMes = computed(() => this.contas().filter((c) => c.referencia === this.mesResumo()));
+  protected readonly mesTemAgua = computed(() => this.contasDoMes().some((c) => c.tipo === 'agua'));
+  protected readonly mesTemCobranca = computed(() => this.contasDoMes().some((c) => c.tipo !== 'energia'));
 
-    // A luz não entra: é só o PDF, a moradora paga direto à companhia
-    for (const conta of this.contas().filter((c) => c.referencia === this.mesResumo() && c.tipo !== 'energia')) {
+  protected readonly resumo = computed(() => {
+    const porApartamento = new Map(this.apartamentos().map((a) => [a.id, a]));
+    const linhas = new Map<number, LinhaResumo>();
+
+    for (const conta of this.contasDoMes()) {
+      if (conta.tipo === 'energia') continue; // a luz é paga direto à RGE
       for (const cobranca of conta.cobrancas) {
-        const numero = cobranca.apartamento_numero;
-        const linha = linhas.get(numero) ?? { apartamento: numero, pessoas: null, valores: {}, total: 0, emAberto: 0 };
-        const coluna = conta.tipo as ColunaResumo;
-        linha.valores[coluna] = (linha.valores[coluna] ?? 0) + cobranca.valor;
-        linha.total += cobranca.valor;
-        if (!cobranca.paga) linha.emAberto += cobranca.valor;
-        if (conta.tipo === 'agua') linha.pessoas = cobranca.qtd_moradores;
-        linhas.set(numero, linha);
+        const apto = porApartamento.get(cobranca.apartamento_id);
+        let linha = linhas.get(cobranca.apartamento_id);
+        if (!linha) {
+          linha = {
+            apartamentoId: cobranca.apartamento_id,
+            numero: cobranca.apartamento_numero,
+            descricao: apto?.descricao ?? null,
+            ativo: apto?.ativo ?? true,
+            pessoas: apto?.qtd_moradores ?? null,
+            valores: {},
+            totalMes: 0,
+            abertoMes: 0,
+            pagoEm: null,
+            internet: null,
+          };
+          linhas.set(cobranca.apartamento_id, linha);
+        }
+
+        if (conta.tipo === 'internet') {
+          linha.internet = cobranca;
+        } else if (TIPOS_COBRANCA_DO_MES.includes(conta.tipo)) {
+          const coluna = conta.tipo as ColunaMes;
+          linha.valores[coluna] = somar(linha.valores[coluna] ?? 0, cobranca.valor);
+          linha.totalMes = somar(linha.totalMes, cobranca.valor);
+          if (!cobranca.paga) linha.abertoMes = somar(linha.abertoMes, cobranca.valor);
+          else if (cobranca.paga_em && (!linha.pagoEm || cobranca.paga_em > linha.pagoEm)) linha.pagoEm = cobranca.paga_em;
+          if (conta.tipo === 'agua') linha.pessoas = cobranca.qtd_moradores; // o número usado na divisão
+        }
       }
     }
 
-    const ordenadas = ordenarLista([...linhas.values()], (l) => l.apartamento, 'asc');
-    const totais: Partial<Record<ColunaResumo, number>> = {};
+    const ordenadas = ordenarLista([...linhas.values()], (l) => l.numero, 'asc');
+    const totais: Partial<Record<ColunaMes, number>> = {};
     for (const linha of ordenadas) {
-      for (const coluna of COLUNAS_RESUMO) {
-        if (linha.valores[coluna] !== undefined) totais[coluna] = (totais[coluna] ?? 0) + linha.valores[coluna]!;
+      for (const coluna of COLUNAS_MES) {
+        const valor = linha.valores[coluna];
+        if (valor !== undefined) totais[coluna] = somar(totais[coluna] ?? 0, valor);
       }
     }
     return {
       linhas: ordenadas,
       totais,
-      total: ordenadas.reduce((soma, l) => soma + l.total, 0),
-      emAberto: ordenadas.reduce((soma, l) => soma + l.emAberto, 0),
-      pessoas: ordenadas.reduce((soma, l) => soma + (l.pessoas ?? 0), 0),
+      totalMes: ordenadas.reduce((s, l) => somar(s, l.totalMes), 0),
+      abertoMes: ordenadas.reduce((s, l) => somar(s, l.abertoMes), 0),
+      internet: ordenadas.reduce((s, l) => somar(s, l.internet?.valor ?? 0), 0),
+      abertoInternet: ordenadas.reduce((s, l) => somar(s, l.internet && !l.internet.paga ? l.internet.valor : 0), 0),
+      pessoas: ordenadas.reduce((s, l) => s + (l.pessoas ?? 0), 0),
     };
+  });
+
+  /** Vencimento da cobrança do mês: o das cobranças geradas (o da água é o da Corsan). */
+  protected readonly vencimentoDoMes = computed(() => {
+    const doMes = this.contasDoMes().filter((c) => TIPOS_COBRANCA_DO_MES.includes(c.tipo));
+    return (doMes.find((c) => c.tipo !== 'agua' && c.vencimento) ?? doMes.find((c) => c.vencimento))?.vencimento ?? null;
   });
 
   escolherMesResumo(evento: Event): void {
@@ -108,9 +154,138 @@ export class Contas implements OnInit {
     if (valor) this.mesResumo.set(valor);
   }
 
-  // ---------- Várias contas de luz de uma vez ----------
+  /** Um clique marca (ou desmarca) aluguel, água, condomínio e IPTU juntos. */
+  marcarMes(linha: LinhaResumo): void {
+    const pagar = linha.abertoMes > 0;
+    if (!pagar && !confirm(`Desfazer o pagamento da cobrança do mês do apartamento ${linha.numero}?`)) return;
+    this.api.marcarMesPago(this.mesResumo(), linha.apartamentoId, pagar).subscribe({
+      next: (atualizadas) => this.incluirContas(atualizadas),
+      error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
 
-  protected readonly formLote = inject(NonNullableFormBuilder).group({
+  /** A internet tem o próprio pagamento. */
+  marcarInternet(cobranca: Cobranca): void {
+    this.api.marcarCobranca(cobranca.id, !cobranca.paga).subscribe({
+      next: (atualizada) => this.incluirContas([atualizada]),
+      error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
+    });
+  }
+
+  // ---------- Gerar cobranças do mês ----------
+
+  protected readonly formMes = this.fb.group({
+    referencia: [mesAtual(), Validators.required],
+    vencimento: [''],
+  });
+  protected readonly gerando = signal(false);
+  protected readonly resultadoGerar = signal<string | null>(null);
+  protected readonly erroGerar = signal<string | null>(null);
+
+  gerarMes(): void {
+    if (this.formMes.invalid) {
+      this.formMes.markAllAsTouched();
+      return;
+    }
+    const { referencia, vencimento } = this.formMes.getRawValue();
+    this.erroGerar.set(null);
+    this.resultadoGerar.set(null);
+    this.gerando.set(true);
+
+    this.api.gerarCobrancasDoMes(referencia, vencimento).subscribe({
+      next: ({ contas, mensagem }) => {
+        this.incluirContas(contas);
+        this.mesResumo.set(referencia); // mostra no resumo o mês que acabou de gerar
+        this.resultadoGerar.set(mensagem);
+        this.gerando.set(false);
+      },
+      error: (erro) => {
+        this.erroGerar.set(mensagemDeErro(erro));
+        this.gerando.set(false);
+      },
+    });
+  }
+
+  // ---------- Conta de água: uma só, do prédio, dividida entre os apartamentos ----------
+
+  protected readonly formAgua = this.fb.group({
+    referencia: [mesAtual(), Validators.required],
+    vencimento: [''],
+    valor: ['', Validators.required],
+    taxa_servico: ['', Validators.required], // a água sempre tem taxa (o "serviço básico")
+  });
+  protected readonly arquivoAgua = signal<File | null>(null);
+  protected readonly leituraAgua = signal<LeituraAgua | null>(null);
+  protected readonly lendoAgua = signal(false);
+  protected readonly erroLeitura = signal<string | null>(null);
+  protected readonly erroAgua = signal<string | null>(null);
+  protected readonly salvandoAgua = signal(false);
+  protected readonly aguaLancada = signal<string | null>(null);
+
+  /** Lê o PDF assim que é escolhido e preenche os campos. Nada é gravado aqui. */
+  escolherArquivoAgua(evento: Event): void {
+    const arquivo = (evento.target as HTMLInputElement).files?.[0] ?? null;
+    this.arquivoAgua.set(arquivo);
+    this.leituraAgua.set(null);
+    this.erroLeitura.set(null);
+    this.aguaLancada.set(null);
+    if (!arquivo) return;
+
+    this.lendoAgua.set(true);
+    this.api.lerAgua(arquivo).subscribe({
+      next: (leitura) => {
+        const reais = (valor: number | null) =>
+          valor === null ? '' : valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const atual = this.formAgua.getRawValue();
+        this.formAgua.patchValue({
+          valor: reais(leitura.total) || atual.valor,
+          taxa_servico: reais(leitura.taxa) || atual.taxa_servico,
+          vencimento: leitura.vencimento ?? atual.vencimento,
+          referencia: leitura.referencia_sugerida ?? atual.referencia,
+        });
+        this.leituraAgua.set(leitura);
+        this.lendoAgua.set(false);
+      },
+      error: (erro) => {
+        this.erroLeitura.set(mensagemDeErro(erro));
+        this.lendoAgua.set(false);
+      },
+    });
+  }
+
+  lancarAgua(campoArquivo: HTMLInputElement): void {
+    const arquivo = this.arquivoAgua();
+    if (this.formAgua.invalid || !arquivo) {
+      this.formAgua.markAllAsTouched();
+      this.erroAgua.set('Escolha o PDF da conta de água e confira o total e a taxa de serviço.');
+      return;
+    }
+    const dados = this.formAgua.getRawValue();
+    this.erroAgua.set(null);
+    this.salvandoAgua.set(true);
+
+    this.api.lancarConta({ tipo: 'agua', apartamento_id: null, arquivo, ...dados }).subscribe({
+      next: (conta) => {
+        this.incluirContas([conta]);
+        this.mesResumo.set(conta.referencia); // a coluna Água aparece preenchida no resumo
+        this.aguaLancada.set(conta.referencia);
+        this.formAgua.patchValue({ valor: '', taxa_servico: '', vencimento: '' });
+        this.formAgua.markAsUntouched();
+        this.arquivoAgua.set(null);
+        this.leituraAgua.set(null);
+        campoArquivo.value = '';
+        this.salvandoAgua.set(false);
+      },
+      error: (erro) => {
+        this.erroAgua.set(mensagemDeErro(erro));
+        this.salvandoAgua.set(false);
+      },
+    });
+  }
+
+  // ---------- Contas de luz: várias de uma vez ----------
+
+  protected readonly formLote = this.fb.group({
     referencia: [mesAtual(), Validators.required],
     vencimento: [''],
   });
@@ -118,6 +293,7 @@ export class Contas implements OnInit {
   protected readonly resultadosLote = signal<ResultadoLote[]>([]);
   protected readonly enviandoLote = signal(false);
   protected readonly progressoLote = signal(0);
+  protected readonly falhasLote = computed(() => this.resultadosLote().filter((r) => !r.ok).length);
 
   escolherArquivosLote(evento: Event): void {
     const campo = evento.target as HTMLInputElement;
@@ -138,9 +314,7 @@ export class Contas implements OnInit {
     for (const arquivo of arquivos) {
       try {
         const resposta = await firstValueFrom(this.api.luzAutomatica(referencia, vencimento, arquivo));
-        this.contas.update((lista) =>
-          [resposta.conta, ...lista].sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id),
-        );
+        this.incluirContas([resposta.conta]);
         const venc = resposta.conta.vencimento
           ? ` · vence ${resposta.conta.vencimento.split('-').reverse().join('/')}${resposta.vencimento_lido ? '' : ' (do campo padrão)'}`
           : ' · sem vencimento';
@@ -159,163 +333,52 @@ export class Contas implements OnInit {
     campoArquivos.value = '';
   }
 
-  protected readonly falhasLote = computed(() => this.resultadosLote().filter((r) => !r.ok).length);
+  // ---------- Conta de luz: uma, escolhendo o apartamento ----------
 
-  /** Aluguel, condomínio, IPTU e internet: geradas a partir dos valores de cada apartamento. */
-  protected readonly formMes = inject(NonNullableFormBuilder).group({
+  protected readonly formLuz = this.fb.group({
+    apartamento_id: [null as number | null, Validators.required],
     referencia: [mesAtual(), Validators.required],
     vencimento: [''],
   });
+  protected readonly arquivoLuz = signal<File | null>(null);
+  protected readonly erroLuz = signal<string | null>(null);
+  protected readonly salvandoLuz = signal(false);
+  protected readonly luzEnviada = signal(false);
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    tipo: ['energia' as 'energia' | 'agua', Validators.required],
-    apartamento_id: [null as number | null],
-    referencia: [mesAtual(), Validators.required],
-    vencimento: [''],
-    valor: [''], // só na água
-    taxa_servico: [''], // só na água (obrigatória); incluída no valor total
-  });
-
-  ngOnInit(): void {
-    this.api.listarApartamentos().subscribe((lista) => this.apartamentos.set(lista));
-    this.api.listarContas().subscribe({
-      next: (lista) => this.contas.set(lista),
-      error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
-    });
+  escolherArquivoLuz(evento: Event): void {
+    this.arquivoLuz.set((evento.target as HTMLInputElement).files?.[0] ?? null);
   }
 
-  ehEnergia(): boolean {
-    return this.form.controls.tipo.value === 'energia';
-  }
-
-  // ---------- Leitura do PDF da água ----------
-
-  protected readonly leituraAgua = signal<LeituraAgua | null>(null);
-  protected readonly lendoAgua = signal(false);
-  protected readonly erroLeitura = signal<string | null>(null);
-
-  escolherArquivo(evento: Event): void {
-    const campo = evento.target as HTMLInputElement;
-    this.arquivo.set(campo.files?.[0] ?? null);
-    this.lerPdfDaAgua();
-  }
-
-  mudouTipo(): void {
-    if (this.ehEnergia()) {
-      this.leituraAgua.set(null);
-      this.erroLeitura.set(null);
-    } else {
-      this.lerPdfDaAgua();
-    }
-  }
-
-  /** Na água: lê o PDF escolhido e preenche total, taxa, vencimento e mês. Nada é gravado aqui. */
-  private lerPdfDaAgua(): void {
-    const arquivo = this.arquivo();
-    this.leituraAgua.set(null);
-    this.erroLeitura.set(null);
-    if (this.ehEnergia() || !arquivo) return;
-
-    this.lendoAgua.set(true);
-    this.api.lerAgua(arquivo).subscribe({
-      next: (leitura) => {
-        const reais = (valor: number | null) =>
-          valor === null ? '' : valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        this.form.patchValue({
-          valor: reais(leitura.total) || this.form.controls.valor.value,
-          taxa_servico: reais(leitura.taxa) || this.form.controls.taxa_servico.value,
-          vencimento: leitura.vencimento ?? this.form.controls.vencimento.value,
-          referencia: leitura.referencia_sugerida ?? this.form.controls.referencia.value,
-        });
-        this.leituraAgua.set(leitura);
-        this.lendoAgua.set(false);
-      },
-      error: (erro) => {
-        this.erroLeitura.set(mensagemDeErro(erro));
-        this.lendoAgua.set(false);
-      },
-    });
-  }
-
-  lancar(campoArquivo: HTMLInputElement): void {
-    const dados = this.form.getRawValue();
-    const arquivo = this.arquivo();
-
-    const faltaApartamento = dados.tipo === 'energia' && dados.apartamento_id === null;
-    const faltaTaxa = dados.tipo === 'agua' && !dados.taxa_servico.trim(); // a água sempre tem taxa
-    const faltaValor = dados.tipo === 'agua' && !dados.valor.trim();
-
-    if (this.form.invalid || !arquivo || faltaApartamento || faltaTaxa || faltaValor) {
-      this.form.markAllAsTouched();
-      this.erroFormulario.set('Preencha todos os campos e escolha o PDF da conta.');
+  lancarLuz(campoArquivo: HTMLInputElement): void {
+    const arquivo = this.arquivoLuz();
+    if (this.formLuz.invalid || !arquivo) {
+      this.formLuz.markAllAsTouched();
+      this.erroLuz.set('Escolha o apartamento e o PDF da conta de luz.');
       return;
     }
+    const dados = this.formLuz.getRawValue();
+    this.erroLuz.set(null);
+    this.salvandoLuz.set(true);
 
-    this.erroFormulario.set(null);
-    this.salvando.set(true);
-
-    this.api
-      .lancarConta({
-        ...dados,
-        apartamento_id: dados.tipo === 'energia' ? dados.apartamento_id : null,
-        taxa_servico: dados.tipo === 'agua' ? dados.taxa_servico : '',
-        valor: dados.tipo === 'agua' ? dados.valor : '',
-        arquivo,
-      })
-      .subscribe({
-        next: (conta) => {
-          // Coloca a conta nova na lista, mantendo os meses mais recentes no topo
-          this.contas.update((lista) =>
-            [conta, ...lista].sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id),
-          );
-          // Limpa o valor e o arquivo, mas mantém tipo e mês: facilita lançar várias seguidas
-          this.form.patchValue({ valor: '', taxa_servico: '', vencimento: '', apartamento_id: null });
-          this.form.markAsUntouched();
-          this.arquivo.set(null);
-          this.leituraAgua.set(null);
-          campoArquivo.value = '';
-          this.salvando.set(false);
-          this.lancada.set(true);
-          setTimeout(() => this.lancada.set(false), 3000);
-        },
-        error: (erro) => {
-          this.erroFormulario.set(mensagemDeErro(erro));
-          this.salvando.set(false);
-        },
-      });
-  }
-
-  gerarMes(): void {
-    if (this.formMes.invalid) {
-      this.formMes.markAllAsTouched();
-      return;
-    }
-    const { referencia, vencimento } = this.formMes.getRawValue();
-    this.erroGerar.set(null);
-    this.resultadoGerar.set(null);
-    this.gerando.set(true);
-
-    this.api.gerarCobrancasDoMes(referencia, vencimento).subscribe({
-      next: ({ contas, mensagem }) => {
-        this.contas.update((lista) =>
-          [...contas, ...lista].sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id),
-        );
-        this.resultadoGerar.set(mensagem);
-        this.gerando.set(false);
+    this.api.lancarConta({ tipo: 'energia', valor: '', taxa_servico: '', arquivo, ...dados }).subscribe({
+      next: (conta) => {
+        this.incluirContas([conta]);
+        this.formLuz.patchValue({ apartamento_id: null, vencimento: '' });
+        this.formLuz.markAsUntouched();
+        this.arquivoLuz.set(null);
+        campoArquivo.value = '';
+        this.salvandoLuz.set(false);
+        this.luzEnviada.set(true);
+        setTimeout(() => this.luzEnviada.set(false), 3000);
       },
       error: (erro) => {
-        this.erroGerar.set(mensagemDeErro(erro));
-        this.gerando.set(false);
+        this.erroLuz.set(mensagemDeErro(erro));
+        this.salvandoLuz.set(false);
       },
     });
   }
 
-  marcar(cobranca: Cobranca): void {
-    this.api.marcarCobranca(cobranca.id, !cobranca.paga).subscribe({
-      next: (atualizada) => this.contas.update((lista) => lista.map((c) => (c.id === atualizada.id ? atualizada : c))),
-      error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
-    });
-  }
+  // ---------- Contas lançadas ----------
 
   excluir(conta: Conta): void {
     const algumaPaga = conta.cobrancas.some((c) => c.paga);

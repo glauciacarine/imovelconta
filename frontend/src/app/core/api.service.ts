@@ -214,6 +214,11 @@ export class ApiService {
     return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes`, { referencia, vencimento });
   }
 
+  /** Cobrança única do mês (aluguel, água, condomínio e IPTU): marca tudo de uma vez. */
+  marcarMesPago(referencia: string, apartamentoId: number, paga: boolean): Observable<Conta[]> {
+    return this.http.post<Conta[]>(`${this.contas}/mes/paga`, { referencia, apartamento_id: apartamentoId, paga });
+  }
+
   marcarCobranca(cobrancaId: number, paga: boolean): Observable<Conta> {
     return this.http.post<Conta>(`${this.contas}/cobrancas/${cobrancaId}/paga`, { paga });
   }

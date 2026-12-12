@@ -222,6 +222,9 @@ export interface Conta {
 }
 
 /** Resposta de uma conta de luz enviada no lote. */
+/** Itens que formam a cobrança única do mês. A internet é separada; a luz é paga à RGE. */
+export const TIPOS_COBRANCA_DO_MES: readonly string[] = ['aluguel', 'agua', 'condominio', 'iptu'];
+
 /** Uma linha da divisão da água, para conferir antes de lançar. */
 export interface ParteAgua {
   apartamento_numero: string;

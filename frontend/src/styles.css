@@ -863,3 +863,17 @@ textarea.ng-invalid.ng-touched {
 .leitura-agua { border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 16px; background: #faf9f6; }
 .leitura-agua p { margin: 0 0 8px; }
 .leitura-agua__valores { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+/* Cobrança do mês: etiqueta e botão de pagamento juntos */
+.pagamento { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.pagamento .botao--pequeno { padding: 2px 8px; font-size: 0.75rem; }
+.divisao-agua, .luz-manual { margin-top: 8px; }
+.divisao-agua summary, .luz-manual summary { cursor: pointer; color: var(--cor-primaria); font-weight: 600; }
+.luz-manual { border-top: 1px solid var(--cor-borda); padding-top: 12px; margin-top: 16px; }
+.luz-manual[open] summary { margin-bottom: 12px; }
+.detalhe-cobranca { display: block; }
+/* Rateio da água no cartão estreito: sem barra de rolagem */
+.leitura-agua { padding: 10px; }
+.leitura-agua table { width: 100%; }
+.leitura-agua th, .leitura-agua td { padding: 5px 3px; font-size: 0.78rem; white-space: nowrap; }
+.leitura-agua th { font-size: 0.65rem; }

@@ -1,13 +1,16 @@
 <div class="cabecalho-pagina">
   <h1>Contas</h1>
   <p>
-    Aluguel, condomínio, IPTU e internet: gerados todo mês com os valores de cada apartamento.
-    Luz: só o PDF, enviado para o apartamento (a moradora paga direto à companhia).
-    Água: a taxa de serviço é dividida igualmente entre os apartamentos, e o restante
-    pelo número de moradores de cada um.
+    Cada apartamento tem <strong>uma cobrança do mês</strong>: aluguel + água + condomínio + IPTU, paga de uma vez.
+    A internet é cobrada separada. A luz é só o PDF: a moradora paga direto à RGE.
   </p>
 </div>
 
+@if (erroLista()) {
+  <div class="aviso aviso--erro">{{ erroLista() }}</div>
+}
+
+<!-- ===== Resumo do mês ===== -->
 <section class="cartao">
   <div class="resumo-topo">
     <h2>Resumo do mês</h2>
@@ -18,8 +21,17 @@
   </div>
 
   @if (resumo().linhas.length) {
+    <p class="dica">
+      @if (vencimentoDoMes()) {
+        Vencimento da cobrança do mês: <strong>{{ vencimentoDoMes() | dataBr }}</strong>.
+      }
+      @if (!mesTemAgua()) {
+        <span class="texto-alerta">A água deste mês ainda não foi lançada.</span>
+      }
+    </p>
+
     <div class="tabela-rolagem">
-      <table class="tabela-resumo">
+      <table class="tabela-compacta tabela-resumo">
         <thead>
           <tr>
             <th>Apto</th>
@@ -28,25 +40,69 @@
             <th>Água</th>
             <th>Cond.</th>
             <th>IPTU</th>
+            <th>Cobrança do mês</th>
+            <th>Pagamento</th>
             <th>Internet</th>
-            <th>Total</th>
-            <th>Em aberto</th>
           </tr>
         </thead>
         <tbody>
-          @for (linha of resumo().linhas; track linha.apartamento) {
+          @for (linha of resumo().linhas; track linha.apartamentoId) {
             <tr>
-              <td><strong>{{ linha.apartamento }}</strong></td>
-              <td>{{ linha.pessoas | numeroBr }}</td>
-              @for (coluna of colunasResumo; track coluna) {
-                <td>{{ linha.valores[coluna] | reais }}</td>
-              }
-              <td><strong>{{ linha.total | reais }}</strong></td>
               <td>
-                @if (linha.emAberto) {
-                  <span class="etiqueta etiqueta--alerta">{{ linha.emAberto | reais }}</span>
+                <strong>{{ linha.numero }}</strong>
+                @if (!linha.ativo) {
+                  <span class="etiqueta etiqueta--neutra">Inativo</span>
+                }
+                @if (linha.descricao) {
+                  <div class="dica">{{ linha.descricao }}</div>
+                }
+              </td>
+              <td>{{ linha.pessoas | numeroBr }}</td>
+              <td class="valor-contas">{{ linha.valores.aluguel | reais }}</td>
+              <td class="valor-contas">
+                @if (linha.valores.agua !== undefined) {
+                  {{ linha.valores.agua | reais }}
                 } @else {
-                  <span class="etiqueta etiqueta--sucesso">Tudo pago</span>
+                  <span class="dica">–</span>
+                }
+              </td>
+              <td class="valor-contas">{{ linha.valores.condominio | reais }}</td>
+              <td class="valor-contas">{{ linha.valores.iptu | reais }}</td>
+              <td class="valor-contas"><strong>{{ linha.totalMes | reais }}</strong></td>
+              <td>
+                @if (linha.totalMes) {
+                  <div class="pagamento">
+                    @if (!linha.abertoMes) {
+                      <span class="etiqueta etiqueta--sucesso">Paga</span>
+                      @if (linha.pagoEm) {
+                        <span class="dica">{{ linha.pagoEm | dataBr }}</span>
+                      }
+                    } @else if (linha.abertoMes < linha.totalMes) {
+                      <span class="etiqueta etiqueta--alerta">Falta {{ linha.abertoMes | reais }}</span>
+                    } @else {
+                      <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                    }
+                    <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarMes(linha)">
+                      {{ linha.abertoMes ? 'Marcar paga' : 'Desfazer' }}
+                    </button>
+                  </div>
+                }
+              </td>
+              <td>
+                @if (linha.internet; as internet) {
+                  <div class="pagamento">
+                    <span class="valor-contas">{{ internet.valor | reais }}</span>
+                    @if (internet.paga) {
+                      <span class="etiqueta etiqueta--sucesso">Paga</span>
+                    } @else {
+                      <span class="etiqueta etiqueta--alerta">Em aberto</span>
+                    }
+                    <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcarInternet(internet)">
+                      {{ internet.paga ? 'Desfazer' : 'Marcar paga' }}
+                    </button>
+                  </div>
+                } @else {
+                  <span class="dica">–</span>
                 }
               </td>
             </tr>
@@ -56,257 +112,170 @@
           <tr>
             <td><strong>Total</strong></td>
             <td>{{ resumo().pessoas | numeroBr }}</td>
-            @for (coluna of colunasResumo; track coluna) {
-              <td><strong>{{ resumo().totais[coluna] | reais }}</strong></td>
+            @for (coluna of colunasMes; track coluna) {
+              <td class="valor-contas"><strong>{{ resumo().totais[coluna] | reais }}</strong></td>
             }
-            <td><strong>{{ resumo().total | reais }}</strong></td>
-            <td><strong>{{ resumo().emAberto | reais }}</strong></td>
+            <td class="valor-contas"><strong>{{ resumo().totalMes | reais }}</strong></td>
+            <td>
+              @if (resumo().abertoMes) {
+                <span class="dica">Falta {{ resumo().abertoMes | reais }}</span>
+              }
+            </td>
+            <td class="valor-contas">
+              <strong>{{ resumo().internet | reais }}</strong>
+              @if (resumo().abertoInternet) {
+                <div class="dica">falta {{ resumo().abertoInternet | reais }}</div>
+              }
+            </td>
           </tr>
         </tfoot>
       </table>
     </div>
   } @else {
-    <p class="vazio">Nada lançado neste mês.</p>
+    <p class="vazio">Nenhuma cobrança neste mês. Use "Gerar cobranças do mês" abaixo.</p>
   }
 </section>
 
 <div class="grade grade--formulario-largo">
+  <!-- ===== Contas lançadas ===== -->
   <section class="cartao">
-    @if (erroLista()) {
-      <div class="aviso aviso--erro">{{ erroLista() }}</div>
-    }
+    <h2>Contas lançadas</h2>
+    <p class="dica">Para marcar pagamentos, use o Resumo do mês acima.</p>
 
-    @if (contas().length) {
-      <p class="dica">Em aberto: <strong>{{ emAberto() | reais }}</strong></p>
-
-      @for (conta of contas(); track conta.id) {
-        <article class="conta-admin">
-          <div class="conta-admin__topo">
-            <div>
-              <strong>
-                {{ conta.tipo === 'energia' ? 'Luz' : conta.tipo_nome }} · {{ conta.referencia | mesBr }}
-                @if (conta.apartamento_numero) {
-                  · apto {{ conta.apartamento_numero }}
-                }
-              </strong>
-              <div class="dica">
-                @if (conta.tipo === 'energia') {
-                  PDF enviado para o apartamento
-                } @else {
-                  Total {{ conta.valor_total | reais }}
-                }
-                @if (conta.taxa_servico) {
-                  (taxa de serviço {{ conta.taxa_servico | reais }})
-                }
-                @if (conta.vencimento) {
-                  · vence {{ conta.vencimento | dataBr }}
-                }
-              </div>
-            </div>
-
-            <div class="acoes">
-              @if (conta.tem_pdf) {
-                <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.id)" target="_blank" rel="noopener">
-                  Ver PDF
-                </a>
+    @for (conta of contas(); track conta.id) {
+      <article class="conta-admin">
+        <div class="conta-admin__topo">
+          <div>
+            <strong>
+              {{ conta.tipo === 'energia' ? 'Luz' : conta.tipo_nome }} · {{ conta.referencia | mesBr }}
+              @if (conta.apartamento_numero) {
+                · apto {{ conta.apartamento_numero }}
               }
-              <button type="button" class="botao-icone botao-icone--perigo" title="Excluir" aria-label="Excluir conta"
-                      (click)="excluir(conta)">
-                <app-icone nome="excluir" />
-              </button>
+            </strong>
+            <div class="dica">
+              @if (conta.tipo === 'energia') {
+                PDF enviado para o apartamento
+              } @else {
+                Total {{ conta.valor_total | reais }}
+              }
+              @if (conta.taxa_servico) {
+                (serviço básico {{ conta.taxa_servico | reais }})
+              }
+              @if (conta.vencimento) {
+                · vence {{ conta.vencimento | dataBr }}
+              }
             </div>
           </div>
 
-          @if (conta.tipo !== 'energia') {
-          <div class="tabela-rolagem">
-            <table>
-              <thead>
-                <tr>
-                  <th>Apto</th>
-                  @if (conta.tipo === 'agua') {
-                    <th>Moradores</th>
-                    @if (conta.taxa_servico) {
-                      <th>Taxa</th>
-                      <th>Consumo</th>
-                    }
-                  }
-                  <th>Valor</th>
-                  <th>Situação</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (cobranca of conta.cobrancas; track cobranca.id) {
-                  <tr>
-                    <td>{{ cobranca.apartamento_numero }}</td>
-                    @if (conta.tipo === 'agua') {
-                      <td>{{ cobranca.qtd_moradores | numeroBr }}</td>
-                      @if (conta.taxa_servico) {
-                        <td>{{ cobranca.taxa | reais }}</td>
-                        <td>{{ cobranca.consumo | reais }}</td>
-                      }
-                    }
-                    <td>{{ cobranca.valor | reais }}</td>
-                    <td>
-                      @if (cobranca.paga) {
-                        <span class="etiqueta etiqueta--sucesso">Paga</span>
-                        @if (cobranca.paga_em) {
-                          <span class="dica"> em {{ cobranca.paga_em | dataBr }}</span>
-                        }
-                      } @else {
-                        <span class="etiqueta etiqueta--alerta">Em aberto</span>
-                      }
-                    </td>
-                    <td>
-                      <button type="button" class="botao botao--pequeno botao--contorno" (click)="marcar(cobranca)">
-                        {{ cobranca.paga ? 'Desfazer' : 'Marcar paga' }}
-                      </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+          <div class="acoes">
+            @if (conta.tem_pdf) {
+              <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.id)" target="_blank" rel="noopener">
+                Ver PDF
+              </a>
+            }
+            <button type="button" class="botao-icone botao-icone--perigo" title="Excluir" aria-label="Excluir conta"
+                    (click)="excluir(conta)">
+              <app-icone nome="excluir" />
+            </button>
           </div>
-          }
-        </article>
+        </div>
+
+        @if (conta.tipo === 'agua') {
+          <details class="divisao-agua">
+            <summary>Ver a divisão por apartamento</summary>
+            <div class="tabela-rolagem">
+              <table class="tabela-compacta">
+                <thead>
+                  <tr><th>Apto</th><th>Pessoas</th><th>Taxa</th><th>Consumo</th><th>Valor</th></tr>
+                </thead>
+                <tbody>
+                  @for (cobranca of conta.cobrancas; track cobranca.id) {
+                    <tr>
+                      <td>{{ cobranca.apartamento_numero }}</td>
+                      <td>{{ cobranca.qtd_moradores | numeroBr }}</td>
+                      <td>{{ cobranca.taxa | reais }}</td>
+                      <td>{{ cobranca.consumo | reais }}</td>
+                      <td><strong>{{ cobranca.valor | reais }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      </article>
+    } @empty {
+      @if (!erroLista()) {
+        <p class="vazio">Nenhuma conta lançada.</p>
       }
-    } @else if (!erroLista()) {
-      <p class="vazio">Nenhuma conta lançada.</p>
     }
   </section>
 
   <div>
-  <section class="cartao">
-    <h2>Gerar cobranças do mês</h2>
-    <p class="dica">
-      Cria as cobranças de aluguel, condomínio, IPTU e internet de todos os apartamentos ativos,
-      com os valores cadastrados em cada um. Se clicar de novo no mesmo mês, nada é duplicado.
-    </p>
+    <!-- ===== Gerar cobranças do mês ===== -->
+    <section class="cartao">
+      <h2>1. Gerar cobranças do mês</h2>
+      <p class="dica">
+        Cria a cobrança do mês de cada apartamento (aluguel, condomínio e IPTU) e a internet, separada,
+        com os valores cadastrados em Apartamentos. Clicar de novo no mesmo mês não duplica nada.
+      </p>
 
-    @if (erroGerar()) {
-      <div class="aviso aviso--erro">{{ erroGerar() }}</div>
-    }
-    @if (resultadoGerar()) {
-      <div class="aviso aviso--sucesso">{{ resultadoGerar() }}</div>
-    }
-
-    <form [formGroup]="formMes" (ngSubmit)="gerarMes()">
-      <div class="linha-campos">
-        <div class="campo">
-          <label for="mes_referencia">Mês</label>
-          <input type="month" id="mes_referencia" formControlName="referencia">
-        </div>
-        <div class="campo">
-          <label for="mes_vencimento">Vencimento</label>
-          <input type="date" id="mes_vencimento" formControlName="vencimento">
-        </div>
-      </div>
-
-      <div class="botoes">
-        <button type="submit" class="botao" [disabled]="gerando()">
-          {{ gerando() ? 'Gerando...' : 'Gerar cobranças' }}
-        </button>
-      </div>
-    </form>
-  </section>
-
-  <section class="cartao">
-    <h2>Enviar várias contas de luz</h2>
-    <p class="dica">
-      Selecione todos os PDFs de uma vez. O sistema descobre o apartamento de cada conta
-      pelo número da instalação (cadastrado em Apartamentos) e lê o vencimento do PDF.
-    </p>
-
-    <form [formGroup]="formLote" (ngSubmit)="enviarLote(campoArquivos)">
-      <div class="linha-campos">
-        <div class="campo">
-          <label for="lote_referencia">Mês</label>
-          <input type="month" id="lote_referencia" formControlName="referencia">
-        </div>
-        <div class="campo">
-          <label for="lote_vencimento">Vencimento padrão</label>
-          <input type="date" id="lote_vencimento" formControlName="vencimento">
-        </div>
-      </div>
-      <div class="dica dica--abaixo-da-linha">O vencimento padrão só é usado quando não der para ler a data no PDF.</div>
-
-      <div class="campo">
-        <label for="lote_arquivos">PDFs das contas</label>
-        <input type="file" id="lote_arquivos" accept="application/pdf,.pdf" multiple #campoArquivos
-               (change)="escolherArquivosLote($event)">
-        @if (arquivosLote().length) {
-          <div class="dica">{{ arquivosLote().length }} arquivo(s) selecionado(s).</div>
-        }
-      </div>
-
-      <div class="botoes">
-        <button type="submit" class="botao" [disabled]="enviandoLote() || !arquivosLote().length">
-          @if (enviandoLote()) {
-            Enviando {{ progressoLote() + 1 }} de {{ arquivosLote().length }}...
-          } @else {
-            Enviar contas de luz
-          }
-        </button>
-      </div>
-    </form>
-
-    @if (resultadosLote().length) {
-      <ul class="resultado-lote">
-        @for (resultado of resultadosLote(); track $index) {
-          <li [class.resultado-lote--erro]="!resultado.ok">
-            <span class="resultado-lote__marca">{{ resultado.ok ? '✓' : '✗' }}</span>
-            <span>
-              <strong>{{ resultado.arquivo }}</strong>
-              <span class="dica"> {{ resultado.mensagem }}</span>
-            </span>
-          </li>
-        }
-      </ul>
-      @if (falhasLote() && !enviandoLote()) {
-        <p class="dica">
-          As contas com ✗ não foram enviadas. Envie essas pelo formulário abaixo, escolhendo o apartamento.
-        </p>
+      @if (erroGerar()) {
+        <div class="aviso aviso--erro">{{ erroGerar() }}</div>
       }
-    }
-  </section>
+      @if (resultadoGerar()) {
+        <div class="aviso aviso--sucesso">{{ resultadoGerar() }}</div>
+      }
 
-  <section class="cartao">
-    <h2>Enviar conta de luz ou lançar água</h2>
-
-    @if (erroFormulario()) {
-      <div class="aviso aviso--erro">{{ erroFormulario() }}</div>
-    }
-    @if (lancada()) {
-      <div class="aviso aviso--sucesso">Conta lançada.</div>
-    }
-
-    <form [formGroup]="form" (ngSubmit)="lancar(campoArquivo)">
-      <div class="campo">
-        <label for="tipo">Tipo</label>
-        <select id="tipo" formControlName="tipo" (change)="mudouTipo()">
-          <option value="energia">Luz (só o PDF, para um apartamento)</option>
-          <option value="agua">Água (prédio, dividida)</option>
-        </select>
-      </div>
-
-      <div class="campo">
-        <label for="arquivo">PDF da conta</label>
-        <input type="file" id="arquivo" accept="application/pdf,.pdf" #campoArquivo (change)="escolherArquivo($event)">
-        <div class="dica">
-          Até 10 MB.
-          @if (!ehEnergia()) {
-            Na água, o sistema lê o PDF e preenche os campos abaixo. Confira antes de lançar.
-          }
+      <form [formGroup]="formMes" (ngSubmit)="gerarMes()">
+        <div class="linha-campos">
+          <div class="campo">
+            <label for="mes_referencia">Mês</label>
+            <input type="month" id="mes_referencia" formControlName="referencia">
+          </div>
+          <div class="campo">
+            <label for="mes_vencimento">Vencimento</label>
+            <input type="date" id="mes_vencimento" formControlName="vencimento">
+          </div>
         </div>
-      </div>
 
-      @if (!ehEnergia()) {
+        <div class="botoes">
+          <button type="submit" class="botao" [disabled]="gerando()">
+            {{ gerando() ? 'Gerando...' : 'Gerar cobranças' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== Conta de água ===== -->
+    <section class="cartao">
+      <h2>2. Conta de água</h2>
+      <p class="dica">
+        Uma conta só, do prédio. Escolha o PDF da Corsan: o sistema lê os valores e mostra o rateio.
+        Ao lançar, a parte de cada apartamento entra na cobrança do mês.
+      </p>
+
+      @if (erroAgua()) {
+        <div class="aviso aviso--erro">{{ erroAgua() }}</div>
+      }
+      @if (aguaLancada()) {
+        <div class="aviso aviso--sucesso">Água lançada em {{ aguaLancada() | mesBr }}. Veja a coluna Água no Resumo do mês.</div>
+      }
+
+      <form [formGroup]="formAgua" (ngSubmit)="lancarAgua(campoAgua)">
+        <div class="campo">
+          <label for="agua_arquivo">PDF da conta de água</label>
+          <input type="file" id="agua_arquivo" accept="application/pdf,.pdf" #campoAgua (change)="escolherArquivoAgua($event)">
+          <div class="dica">Até 10 MB.</div>
+        </div>
+
         @if (lendoAgua()) {
           <p class="dica">Lendo o PDF...</p>
         }
         @if (erroLeitura()) {
           <div class="aviso aviso--erro">{{ erroLeitura() }} Preencha os campos à mão.</div>
         }
+
         @if (leituraAgua(); as leitura) {
           <div class="leitura-agua">
             <p><strong>Lido do PDF</strong></p>
@@ -319,7 +288,7 @@
             @if (leitura.referencia_fatura && leitura.referencia_sugerida && leitura.referencia_fatura !== leitura.referencia_sugerida) {
               <p class="dica">
                 A fatura é de {{ leitura.referencia_fatura | mesBr }} e vence em {{ leitura.vencimento | dataBr }}.
-                Coloquei no mês do vencimento ({{ leitura.referencia_sugerida | mesBr }}). Se for outro, mude o "Mês da conta".
+                Coloquei no mês do vencimento ({{ leitura.referencia_sugerida | mesBr }}). Se for outro, mude o "Mês" abaixo.
               </p>
             }
             @for (aviso of leitura.avisos; track aviso) {
@@ -327,12 +296,12 @@
             }
             @if (leitura.divisao.length) {
               <p class="dica">
-                Taxa dividida por {{ leitura.apartamentos_taxa }} apartamentos.
+                Serviço básico dividido por {{ leitura.apartamentos_taxa }} apartamentos.
                 Consumo ({{ (leitura.total ?? 0) - (leitura.taxa ?? 0) | reais }}) dividido por
                 {{ leitura.total_moradores | numeroBr }} moradores.
               </p>
               <div class="tabela-rolagem">
-                <table class="tabela-resumo">
+                <table class="tabela-compacta">
                   <thead>
                     <tr><th>Apto</th><th>Pessoas</th><th>Taxa</th><th>Consumo</th><th>Valor</th></tr>
                   </thead>
@@ -352,59 +321,142 @@
                   </tfoot>
                 </table>
               </div>
-              <p class="dica">Esta divisão usa os valores do PDF. Se você mudar o total ou a taxa, ela é refeita ao lançar.</p>
             }
           </div>
         }
-      }
 
-      @if (ehEnergia()) {
-        <div class="campo">
-          <label for="apartamento_id">Apartamento</label>
-          <select id="apartamento_id" formControlName="apartamento_id">
-            <option [ngValue]="null">Escolha...</option>
-            @for (apartamento of todosApartamentos(); track apartamento.id) {
-              <option [ngValue]="apartamento.id">{{ apartamento.numero }}{{ apartamento.ativo ? '' : ' (inativo)' }}</option>
-            }
-          </select>
-        </div>
-      }
-
-      <div class="linha-campos">
-        <div class="campo">
-          <label for="referencia">Mês da conta</label>
-          <input type="month" id="referencia" formControlName="referencia">
-        </div>
-        <div class="campo">
-          <label for="vencimento">Vencimento</label>
-          <input type="date" id="vencimento" formControlName="vencimento">
-        </div>
-      </div>
-
-      @if (!ehEnergia()) {
-        <div class="campo">
-          <label for="valor">Valor total</label>
-          <input type="text" id="valor" formControlName="valor" inputmode="decimal" placeholder="Ex.: 1.034,12">
-        </div>
-      }
-
-      @if (!ehEnergia()) {
-        <div class="campo">
-          <label for="taxa_servico">Taxa de serviço</label>
-          <input type="text" id="taxa_servico" formControlName="taxa_servico" inputmode="decimal" placeholder="Ex.: 45,00">
-          <div class="dica">
-            Obrigatória (na Corsan é o "serviço básico"). É parte do valor total: dividida igualmente entre
-            os apartamentos marcados para dividir a taxa, ativos ou não, e o restante, pelo número de moradores.
+        <div class="linha-campos">
+          <div class="campo">
+            <label for="agua_referencia">Mês</label>
+            <input type="month" id="agua_referencia" formControlName="referencia">
+          </div>
+          <div class="campo">
+            <label for="agua_vencimento">Vencimento (Corsan)</label>
+            <input type="date" id="agua_vencimento" formControlName="vencimento">
           </div>
         </div>
+        <div class="linha-campos">
+          <div class="campo">
+            <label for="agua_valor">Valor total</label>
+            <input type="text" id="agua_valor" formControlName="valor" inputmode="decimal" placeholder="Ex.: 1.034,12">
+          </div>
+          <div class="campo">
+            <label for="agua_taxa">Serviço básico (taxa)</label>
+            <input type="text" id="agua_taxa" formControlName="taxa_servico" inputmode="decimal" placeholder="Ex.: 303,73">
+          </div>
+        </div>
+        <div class="dica dica--abaixo-da-linha">
+          O serviço básico é dividido igualmente entre os apartamentos marcados para dividir a taxa (ativos ou não).
+          O restante é dividido pelo número de moradores.
+        </div>
+
+        <div class="botoes">
+          <button type="submit" class="botao" [disabled]="salvandoAgua() || lendoAgua()">
+            {{ salvandoAgua() ? 'Lançando...' : 'Lançar conta de água' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== Contas de luz ===== -->
+    <section class="cartao">
+      <h2>3. Contas de luz</h2>
+      <p class="dica">
+        Selecione todos os PDFs da RGE de uma vez. O sistema descobre o apartamento de cada conta
+        pelo número da instalação (cadastrado em Apartamentos) e lê o vencimento do PDF.
+      </p>
+
+      <form [formGroup]="formLote" (ngSubmit)="enviarLote(campoArquivos)">
+        <div class="linha-campos">
+          <div class="campo">
+            <label for="lote_referencia">Mês</label>
+            <input type="month" id="lote_referencia" formControlName="referencia">
+          </div>
+          <div class="campo">
+            <label for="lote_vencimento">Vencimento padrão</label>
+            <input type="date" id="lote_vencimento" formControlName="vencimento">
+          </div>
+        </div>
+        <div class="dica dica--abaixo-da-linha">O vencimento padrão só é usado quando não der para ler a data no PDF.</div>
+
+        <div class="campo">
+          <label for="lote_arquivos">PDFs das contas de luz</label>
+          <input type="file" id="lote_arquivos" accept="application/pdf,.pdf" multiple #campoArquivos
+                 (change)="escolherArquivosLote($event)">
+          @if (arquivosLote().length) {
+            <div class="dica">{{ arquivosLote().length }} arquivo(s) selecionado(s).</div>
+          }
+        </div>
+
+        <div class="botoes">
+          <button type="submit" class="botao" [disabled]="enviandoLote() || !arquivosLote().length">
+            @if (enviandoLote()) {
+              Enviando {{ progressoLote() + 1 }} de {{ arquivosLote().length }}...
+            } @else {
+              Enviar contas de luz
+            }
+          </button>
+        </div>
+      </form>
+
+      @if (resultadosLote().length) {
+        <ul class="resultado-lote">
+          @for (resultado of resultadosLote(); track $index) {
+            <li [class.resultado-lote--erro]="!resultado.ok">
+              <span class="resultado-lote__marca">{{ resultado.ok ? '✓' : '✗' }}</span>
+              <span>
+                <strong>{{ resultado.arquivo }}</strong>
+                <span class="dica"> {{ resultado.mensagem }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+        @if (falhasLote() && !enviandoLote()) {
+          <p class="dica">As contas com ✗ não foram enviadas. Envie essas abaixo, escolhendo o apartamento.</p>
+        }
       }
 
-      <div class="botoes">
-        <button type="submit" class="botao" [disabled]="salvando()">
-          {{ salvando() ? 'Enviando...' : (ehEnergia() ? 'Enviar conta de luz' : 'Lançar conta de água') }}
-        </button>
-      </div>
-    </form>
-  </section>
+      <details class="luz-manual" [open]="falhasLote() > 0">
+        <summary>Enviar uma conta de luz escolhendo o apartamento</summary>
+
+        @if (erroLuz()) {
+          <div class="aviso aviso--erro">{{ erroLuz() }}</div>
+        }
+        @if (luzEnviada()) {
+          <div class="aviso aviso--sucesso">Conta de luz enviada.</div>
+        }
+
+        <form [formGroup]="formLuz" (ngSubmit)="lancarLuz(campoLuz)">
+          <div class="campo">
+            <label for="luz_apartamento">Apartamento</label>
+            <select id="luz_apartamento" formControlName="apartamento_id">
+              <option [ngValue]="null">Escolha...</option>
+              @for (apartamento of todosApartamentos(); track apartamento.id) {
+                <option [ngValue]="apartamento.id">{{ apartamento.numero }}{{ apartamento.ativo ? '' : ' (inativo)' }}</option>
+              }
+            </select>
+          </div>
+          <div class="linha-campos">
+            <div class="campo">
+              <label for="luz_referencia">Mês</label>
+              <input type="month" id="luz_referencia" formControlName="referencia">
+            </div>
+            <div class="campo">
+              <label for="luz_vencimento">Vencimento</label>
+              <input type="date" id="luz_vencimento" formControlName="vencimento">
+            </div>
+          </div>
+          <div class="campo">
+            <label for="luz_arquivo">PDF da conta de luz</label>
+            <input type="file" id="luz_arquivo" accept="application/pdf,.pdf" #campoLuz (change)="escolherArquivoLuz($event)">
+          </div>
+          <div class="botoes">
+            <button type="submit" class="botao" [disabled]="salvandoLuz()">
+              {{ salvandoLuz() ? 'Enviando...' : 'Enviar conta de luz' }}
+            </button>
+          </div>
+        </form>
+      </details>
+    </section>
   </div>
 </div>

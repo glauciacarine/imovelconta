@@ -109,8 +109,15 @@
                   de {{ proximo.referencia | mesBr }}
                 }
               </strong>
+              @if (proximo.itens.length) {
+                <span class="dica detalhe-cobranca">
+                  @for (item of proximo.itens; track item.id; let ultimo = $last) {
+                    {{ item.tipo === 'agua' ? 'CORSAN' : item.tipo_nome }} {{ item.valor | reais }}{{ ultimo ? '' : ' + ' }}
+                  }
+                </span>
+              }
               <span class="dica">
-                {{ proximo.valor | reais }}
+                <strong>{{ proximo.valor | reais }}</strong>
                 @if (proximo.vencimento) {
                   · vence em {{ proximo.vencimento | dataBr }}
                 }
@@ -125,6 +132,8 @@
             @if (proximo.referencia) {
               @if (proximo.paga) {
                 <span class="etiqueta etiqueta--sucesso">Pago</span>
+              } @else if (proximo.aberto < proximo.valor) {
+                <span class="etiqueta etiqueta--alerta">Falta {{ proximo.aberto | reais }}</span>
               } @else {
                 <span class="etiqueta etiqueta--alerta">Em aberto</span>
               }
@@ -177,40 +186,32 @@
               <th>Valor</th>
               <th>Vencimento</th>
               <th>Situação</th>
-              <th></th>
             </tr>
           </thead>
           <tbody>
-            @for (conta of painel.contas; track conta.id) {
+            @for (linha of historico(); track linha.chave) {
               <tr>
                 <td>
-                  {{ conta.tipo_nome }}
-                  <div class="dica">{{ conta.referencia | mesBr }}</div>
+                  {{ linha.nome }}
+                  <div class="dica">{{ linha.referencia | mesBr }}</div>
                 </td>
                 @if (variosApartamentos()) {
-                  <td>{{ conta.apartamento_numero }}</td>
+                  <td>{{ linha.apartamento }}</td>
                 }
                 <td class="valor-contas">
-                  {{ conta.valor | reais }}
-                  @if (conta.tipo === 'agua') {
-                    <div class="dica">sua parte de {{ conta.valor_total | reais }}</div>
-                    @if (conta.taxa) {
-                      <div class="dica">consumo {{ conta.consumo | reais }} + taxa {{ conta.taxa | reais }}</div>
-                    }
+                  <strong>{{ linha.valor | reais }}</strong>
+                  @for (item of linha.itens; track item.id) {
+                    <div class="dica">{{ item.tipo === 'agua' ? 'CORSAN' : item.tipo_nome }} {{ item.valor | reais }}</div>
                   }
                 </td>
-                <td>{{ conta.vencimento | dataBr }}</td>
+                <td>{{ linha.vencimento | dataBr }}</td>
                 <td>
-                  @if (conta.paga) {
+                  @if (linha.paga) {
                     <span class="etiqueta etiqueta--sucesso">Paga</span>
+                  } @else if (linha.aberto < linha.valor) {
+                    <span class="etiqueta etiqueta--alerta">Falta {{ linha.aberto | reais }}</span>
                   } @else {
                     <span class="etiqueta etiqueta--alerta">Em aberto</span>
-                  }
-                </td>
-                <td>
-                  @if (conta.tem_pdf) {
-                    <a class="botao botao--pequeno botao--contorno" [href]="api.enderecoDoPdf(conta.conta_id)"
-                       target="_blank" rel="noopener">PDF</a>
                   }
                 </td>
               </tr>

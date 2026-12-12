@@ -268,6 +268,13 @@ class MarcarPaga(BaseModel):
     paga: bool
 
 
+class MarcarMesPago(BaseModel):
+    """Marca (ou desmarca) a cobrança do mês inteira de um apartamento."""
+    referencia: str  # "AAAA-MM"
+    apartamento_id: int
+    paga: bool
+
+
 class ParteAgua(BaseModel):
     apartamento_numero: str
     qtd_moradores: float | None

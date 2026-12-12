@@ -15,7 +15,7 @@ from app.api.dependencias import administradora_da_api, erro, usuario_da_api
 from app.config import PASTA_CONTAS, TAMANHO_MAXIMO_PDF
 from app.leitura_pdf import encontrar_apartamentos, encontrar_vencimento, extrair_texto, ler_conta_de_agua
 from app.database import get_db
-from app.models import TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
+from app.models import TIPOS_COBRANCA_DO_MES, TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
 from app.regras import (
     chave_numero,
     dividir_conta_de_agua,
@@ -379,8 +379,15 @@ def gerar_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get_d
     db.commit()
 
     partes = []
-    if criadas:
-        partes.append("Geradas: " + ", ".join(c.tipo_nome for c in criadas) + ".")
+    do_mes = [c.tipo_nome for c in criadas if c.tipo in TIPOS_COBRANCA_DO_MES]
+    separadas = [c.tipo_nome for c in criadas if c.tipo not in TIPOS_COBRANCA_DO_MES]
+    if do_mes:
+        partes.append(
+            "Cobrança do mês gerada com: " + ", ".join(do_mes).lower().replace("iptu", "IPTU")
+            + ". A água entra nela quando for lançada."
+        )
+    if separadas:
+        partes.append(", ".join(separadas) + " gerada separada.")
     if ja_existiam:
         partes.append("Já existiam neste mês: " + ", ".join(ja_existiam) + ".")
     return {"contas": [em_resposta(c) for c in criadas], "mensagem": " ".join(partes)}
@@ -396,6 +403,37 @@ def marcar_paga(cobranca_id: int, dados: esquemas.MarcarPaga, db: Session = Depe
     cobranca.paga_em = date.today() if dados.paga else None
     db.commit()
     return em_resposta(cobranca.conta)
+
+
+@router.post("/mes/paga", response_model=list[esquemas.Conta])
+def marcar_mes_pago(dados: esquemas.MarcarMesPago, db: Session = Depends(get_db)):
+    """Cobrança única do mês: aluguel, água, condomínio e IPTU são pagos juntos.
+
+    Marca todos de uma vez para o apartamento. A internet tem o próprio "Marcar paga".
+    """
+    referencia, mensagem = ler_referencia(dados.referencia)
+    if mensagem:
+        erro(mensagem)
+    cobrancas = (
+        db.query(Cobranca)
+        .join(Conta, Conta.id == Cobranca.conta_id)
+        .filter(
+            Cobranca.apartamento_id == dados.apartamento_id,
+            Conta.referencia == referencia,
+            Conta.tipo.in_(TIPOS_COBRANCA_DO_MES),
+        )
+        .all()
+    )
+    if not cobrancas:
+        erro("Este apartamento não tem cobrança neste mês.", 404)
+
+    hoje = date.today()
+    for cobranca in cobrancas:
+        if cobranca.paga != dados.paga:
+            cobranca.paga = dados.paga
+            cobranca.paga_em = hoje if dados.paga else None
+    db.commit()
+    return [em_resposta(c.conta) for c in {c.conta_id: c for c in cobrancas}.values()]
 
 
 @router.delete("/{conta_id}", response_model=esquemas.Ok)
@@ -415,18 +453,13 @@ def baixar_pdf(conta_id: int, usuario: Usuario = Depends(usuario_da_api), db: Se
     conta = _buscar(db, conta_id)
 
     if not usuario.administrador:
-        # A moradora só baixa contas de um apartamento dela:
-        # a luz é do apartamento; as outras, pela cobrança do apartamento.
+        # A moradora só baixa a conta de luz de um apartamento dela.
+        # O PDF da água (a conta do prédio inteiro) é só da administração.
         dela = {
             linha.apartamento_id
             for linha in db.query(UsuarioApartamento).filter(UsuarioApartamento.usuario_id == usuario.id)
         }
-        permitido = conta.apartamento_id in dela or (
-            db.query(Cobranca)
-            .filter(Cobranca.conta_id == conta.id, Cobranca.apartamento_id.in_(dela))
-            .first()
-            is not None
-        )
+        permitido = conta.tipo == "energia" and conta.apartamento_id in dela
         if not permitido:
             erro("Conta não encontrada.", 404)  # 404, e não 403: não revela que a conta existe
 

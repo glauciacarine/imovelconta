@@ -292,6 +292,10 @@ TIPOS_CONTA = {
     "internet": "Internet",
 }
 
+# Itens que formam a cobrança única do mês (pagos juntos, de uma vez).
+# A internet é cobrada separada; a luz é paga direto à RGE.
+TIPOS_COBRANCA_DO_MES = ("aluguel", "agua", "condominio", "iptu")
+
 # Contas de consumo: lançadas com o PDF da empresa
 TIPOS_CONSUMO = ("energia", "agua")
 
