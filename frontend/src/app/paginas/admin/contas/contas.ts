@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { Icone } from '../../../compartilhado/icone';
@@ -10,6 +11,12 @@ import { Apartamento, Cobranca, Conta } from '../../../core/modelos';
 /** Colunas do resumo, na ordem da planilha de controle. */
 const COLUNAS_RESUMO = ['aluguel', 'agua', 'condominio', 'iptu', 'internet'] as const;
 type ColunaResumo = (typeof COLUNAS_RESUMO)[number];
+
+interface ResultadoLote {
+  arquivo: string;
+  ok: boolean;
+  mensagem: string;
+}
 
 interface LinhaResumo {
   apartamento: string;
@@ -105,6 +112,59 @@ export class Contas implements OnInit {
     const valor = (evento.target as HTMLInputElement).value;
     if (valor) this.mesResumo.set(valor);
   }
+
+  // ---------- Várias contas de luz de uma vez ----------
+
+  protected readonly formLote = inject(NonNullableFormBuilder).group({
+    referencia: [mesAtual(), Validators.required],
+    vencimento: [''],
+  });
+  protected readonly arquivosLote = signal<File[]>([]);
+  protected readonly resultadosLote = signal<ResultadoLote[]>([]);
+  protected readonly enviandoLote = signal(false);
+  protected readonly progressoLote = signal(0);
+
+  escolherArquivosLote(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    this.arquivosLote.set(Array.from(campo.files ?? []));
+    this.resultadosLote.set([]);
+  }
+
+  /** Manda um arquivo por vez, para mostrar o resultado de cada um. */
+  async enviarLote(campoArquivos: HTMLInputElement): Promise<void> {
+    const arquivos = this.arquivosLote();
+    if (!arquivos.length || this.formLote.invalid) return;
+
+    const { referencia, vencimento } = this.formLote.getRawValue();
+    this.enviandoLote.set(true);
+    this.resultadosLote.set([]);
+    this.progressoLote.set(0);
+
+    for (const arquivo of arquivos) {
+      try {
+        const resposta = await firstValueFrom(this.api.luzAutomatica(referencia, vencimento, arquivo));
+        this.contas.update((lista) =>
+          [resposta.conta, ...lista].sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id),
+        );
+        const venc = resposta.conta.vencimento
+          ? ` · vence ${resposta.conta.vencimento.split('-').reverse().join('/')}${resposta.vencimento_lido ? '' : ' (do campo padrão)'}`
+          : ' · sem vencimento';
+        this.resultadosLote.update((lista) => [
+          ...lista,
+          { arquivo: arquivo.name, ok: true, mensagem: `Apto ${resposta.apartamento_numero}${venc}` },
+        ]);
+      } catch (erro) {
+        this.resultadosLote.update((lista) => [...lista, { arquivo: arquivo.name, ok: false, mensagem: mensagemDeErro(erro) }]);
+      }
+      this.progressoLote.update((n) => n + 1);
+    }
+
+    this.enviandoLote.set(false);
+    this.arquivosLote.set([]);
+    campoArquivos.value = '';
+  }
+
+  protected readonly falhasLote = computed(() => this.resultadosLote().filter((r) => !r.ok).length);
 
   /** Aluguel, condomínio, IPTU e internet: geradas a partir dos valores de cada apartamento. */
   protected readonly formMes = inject(NonNullableFormBuilder).group({

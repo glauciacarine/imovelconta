@@ -152,3 +152,25 @@ def atualizar_banco():
         if coluna not in colunas:
             with engine.begin() as conexao:
                 conexao.execute(text(f"ALTER TABLE apartamentos ADD COLUMN {coluna} VARCHAR(100)"))
+
+    # Wi-Fi antigo (nome e senha no próprio apartamento) vira rede na aba Wi-Fi.
+    # Só roda enquanto não existe nenhuma rede cadastrada.
+    with engine.begin() as conexao:
+        ja_tem_rede = conexao.execute(text("SELECT COUNT(*) FROM redes_wifi")).scalar()
+        if not ja_tem_rede:
+            antigos = conexao.execute(text(
+                "SELECT id, wifi_rede, wifi_senha FROM apartamentos "
+                "WHERE wifi_rede IS NOT NULL AND wifi_rede != ''"
+            )).all()
+            redes = {}
+            for apartamento_id, nome, senha in antigos:
+                chave = (nome, senha)
+                if chave not in redes:
+                    redes[chave] = conexao.execute(
+                        text("INSERT INTO redes_wifi (nome, senha) VALUES (:nome, :senha)"),
+                        {"nome": nome, "senha": senha},
+                    ).lastrowid
+                conexao.execute(
+                    text("INSERT INTO apartamentos_redes_wifi (apartamento_id, rede_id) VALUES (:a, :r)"),
+                    {"a": apartamento_id, "r": redes[chave]},
+                )

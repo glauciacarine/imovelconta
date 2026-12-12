@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import String, Boolean, ForeignKey, Date, DateTime, Float, Integer
+from sqlalchemy import Column, String, Boolean, ForeignKey, Date, DateTime, Float, Integer, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -46,10 +46,15 @@ class Apartamento(Base):
     # Ex.: o condomínio paga parte do consumo, mas não divide a taxa.
     divide_taxa_agua: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-    # Wi-Fi do apartamento, mostrado no painel da moradora.
-    # A senha fica legível (não dá para embaralhar, porque precisa ser mostrada).
+    # Colunas antigas do Wi-Fi (antes da aba Wi-Fi). Não são mais usadas:
+    # na primeira vez que a API liga, os dados delas viram redes na aba Wi-Fi.
     wifi_rede: Mapped[str | None] = mapped_column(String(100), nullable=True)
     wifi_senha: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    redes_wifi: Mapped[list["RedeWifi"]] = relationship(
+        secondary="apartamentos_redes_wifi",
+        back_populates="apartamentos",
+    )
 
     # Valores cobrados todo mês, em centavos (vazio = não cobra).
     # O IPTU é a parcela mensal.
@@ -385,3 +390,29 @@ class Cobranca(Base):
     @property
     def consumo(self) -> float:
         return (self.valor_centavos - self.taxa_centavos) / 100
+
+
+# Quais apartamentos usam cada rede (um apartamento pode usar mais de uma)
+apartamentos_redes_wifi = Table(
+    "apartamentos_redes_wifi",
+    Base.metadata,
+    Column("apartamento_id", ForeignKey("apartamentos.id"), primary_key=True),
+    Column("rede_id", ForeignKey("redes_wifi.id"), primary_key=True),
+)
+
+
+class RedeWifi(Base):
+    """Rede Wi-Fi do prédio, mostrada no painel de quem mora nos apartamentos marcados.
+
+    A senha fica legível (não dá para embaralhar, porque precisa ser mostrada).
+    """
+    __tablename__ = "redes_wifi"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)
+    senha: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    apartamentos: Mapped[list["Apartamento"]] = relationship(
+        secondary=apartamentos_redes_wifi,
+        back_populates="redes_wifi",
+    )

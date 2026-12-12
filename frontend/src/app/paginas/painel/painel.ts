@@ -35,8 +35,8 @@ export class PainelMorador implements OnInit {
   protected readonly dados = signal<Painel | null>(null);
   protected readonly erro = signal<string | null>(null);
   protected readonly copiado = signal<number | null>(null);
-  /** Apartamentos com a senha do Wi-Fi à mostra. */
-  protected readonly senhasVisiveis = signal<Set<number>>(new Set());
+  /** Senhas de Wi-Fi à mostra, por "apartamento-rede" (ex.: "3-0"). */
+  protected readonly senhasVisiveis = signal<Set<string>>(new Set());
   /** Qual botão de copiar do Wi-Fi acabou de ser usado (ex.: "rede-3"). */
   protected readonly wifiCopiado = signal<string | null>(null);
 
@@ -110,11 +110,16 @@ export class PainelMorador implements OnInit {
     ].filter(Boolean);
   }
 
-  alternarSenha(apartamentoId: number): void {
+  senhaVisivel(apartamentoId: number, indice: number): boolean {
+    return this.senhasVisiveis().has(`${apartamentoId}-${indice}`);
+  }
+
+  alternarSenha(apartamentoId: number, indice: number): void {
+    const chave = `${apartamentoId}-${indice}`;
     this.senhasVisiveis.update((visiveis) => {
       const novo = new Set(visiveis);
-      if (novo.has(apartamentoId)) novo.delete(apartamentoId);
-      else novo.add(apartamentoId);
+      if (novo.has(chave)) novo.delete(chave);
+      else novo.add(chave);
       return novo;
     });
   }

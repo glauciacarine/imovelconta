@@ -69,6 +69,11 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/admin/contas/contas').then((m) => m.Contas),
       },
       {
+        path: 'wifi',
+        title: 'Wi-Fi' + sufixo,
+        loadComponent: () => import('./paginas/admin/wifi/wifi').then((m) => m.Wifi),
+      },
+      {
         path: 'avisos',
         title: 'Avisos' + sufixo,
         loadComponent: () => import('./paginas/admin/avisos/avisos').then((m) => m.Avisos),

@@ -409,6 +409,28 @@ form.em-linha { margin: 0; }
 .wifi__senha { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.5px; }
 .wifi__senha--oculta { white-space: nowrap; overflow-wrap: normal; }
 .wifi__botoes { display: flex; gap: 6px; }
+.wifi__rede { display: flex; flex-direction: column; gap: 10px; }
+.wifi__rede + .wifi__rede { padding-top: 10px; border-top: 1px dashed var(--cor-borda); }
+
+/* Aba Wi-Fi: escolha dos apartamentos */
+.grade-apartamentos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 8px;
+}
+.grade-apartamentos label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+}
+.grade-apartamentos input { width: auto; margin: 0; flex: none; }
+.grade-apartamentos label:has(input:checked) { background: var(--cor-primaria-clara); border-color: var(--cor-primaria); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .apartamento-endereco + .apartamento-endereco { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--cor-borda); }
 .selo-apartamento {
     align-self: flex-start;
@@ -499,6 +521,12 @@ textarea { resize: vertical; line-height: 1.5; }
 .conta-admin__topo .acoes { align-items: center; }
 .conta-admin td, .conta-admin th { padding: 8px 10px; }
 .valor-contas { white-space: nowrap; }
+
+/* Resultado do envio de várias contas de luz */
+.resultado-lote { list-style: none; padding: 0; margin: 16px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.resultado-lote li { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--cor-sucesso-fundo); overflow-wrap: anywhere; }
+.resultado-lote li.resultado-lote--erro { background: var(--cor-erro-fundo, #fbeaea); }
+.resultado-lote__marca { font-weight: 700; }
 .lista-luz { display: flex; flex-direction: column; gap: 10px; }
 
 .conta-luz {

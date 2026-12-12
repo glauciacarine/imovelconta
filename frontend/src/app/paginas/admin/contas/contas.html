@@ -211,6 +211,66 @@
   </section>
 
   <section class="cartao">
+    <h2>Enviar várias contas de luz</h2>
+    <p class="dica">
+      Selecione todos os PDFs de uma vez. O sistema descobre o apartamento de cada conta
+      pelo número da instalação (cadastrado em Apartamentos) e lê o vencimento do PDF.
+    </p>
+
+    <form [formGroup]="formLote" (ngSubmit)="enviarLote(campoArquivos)">
+      <div class="linha-campos">
+        <div class="campo">
+          <label for="lote_referencia">Mês</label>
+          <input type="month" id="lote_referencia" formControlName="referencia">
+        </div>
+        <div class="campo">
+          <label for="lote_vencimento">Vencimento padrão</label>
+          <input type="date" id="lote_vencimento" formControlName="vencimento">
+        </div>
+      </div>
+      <div class="dica dica--abaixo-da-linha">O vencimento padrão só é usado quando não der para ler a data no PDF.</div>
+
+      <div class="campo">
+        <label for="lote_arquivos">PDFs das contas</label>
+        <input type="file" id="lote_arquivos" accept="application/pdf,.pdf" multiple #campoArquivos
+               (change)="escolherArquivosLote($event)">
+        @if (arquivosLote().length) {
+          <div class="dica">{{ arquivosLote().length }} arquivo(s) selecionado(s).</div>
+        }
+      </div>
+
+      <div class="botoes">
+        <button type="submit" class="botao" [disabled]="enviandoLote() || !arquivosLote().length">
+          @if (enviandoLote()) {
+            Enviando {{ progressoLote() + 1 }} de {{ arquivosLote().length }}...
+          } @else {
+            Enviar contas de luz
+          }
+        </button>
+      </div>
+    </form>
+
+    @if (resultadosLote().length) {
+      <ul class="resultado-lote">
+        @for (resultado of resultadosLote(); track $index) {
+          <li [class.resultado-lote--erro]="!resultado.ok">
+            <span class="resultado-lote__marca">{{ resultado.ok ? '✓' : '✗' }}</span>
+            <span>
+              <strong>{{ resultado.arquivo }}</strong>
+              <span class="dica"> {{ resultado.mensagem }}</span>
+            </span>
+          </li>
+        }
+      </ul>
+      @if (falhasLote() && !enviandoLote()) {
+        <p class="dica">
+          As contas com ✗ não foram enviadas. Envie essas pelo formulário abaixo, escolhendo o apartamento.
+        </p>
+      }
+    }
+  </section>
+
+  <section class="cartao">
     <h2>Enviar conta de luz ou lançar água</h2>
 
     @if (erroFormulario()) {

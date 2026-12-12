@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
 from app.config import PASTA_CONTAS, TAMANHO_MAXIMO_PDF
+from app.leitura_pdf import encontrar_apartamentos, encontrar_vencimento, extrair_texto
 from app.database import get_db
 from app.models import TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
 from app.regras import (
@@ -180,6 +181,76 @@ async def lancar(
     db.add(conta)
     db.commit()
     return em_resposta(conta)
+
+
+@router.post("/luz-automatica", response_model=esquemas.LuzAutomatica, status_code=201)
+async def luz_automatica(
+    referencia: str = Form(...),
+    vencimento: str = Form(""),
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Recebe uma conta de luz e descobre sozinha de qual apartamento ela é.
+
+    O apartamento é encontrado pelo número da instalação cadastrado nele.
+    O vencimento é lido do PDF; se não der, usa o vencimento informado no formulário.
+    A tela manda um arquivo por vez, para mostrar o resultado de cada um.
+    """
+    referencia, mensagem = ler_referencia(referencia)
+    if mensagem:
+        erro(mensagem)
+    vencimento_padrao, mensagem = ler_vencimento(vencimento)
+    if mensagem:
+        erro(mensagem)
+
+    conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
+    if len(conteudo) > TAMANHO_MAXIMO_PDF:
+        erro("o PDF é grande demais (máximo de 10 MB)")
+    if not conteudo.startswith(b"%PDF-"):
+        erro("o arquivo não é um PDF")
+
+    texto, mensagem = extrair_texto(conteudo)
+    if mensagem:
+        erro(mensagem)
+
+    candidatos = encontrar_apartamentos(texto, db.query(Apartamento).filter(Apartamento.ativo == True).all())  # noqa: E712
+    if not candidatos:
+        erro("não encontrei o número da instalação de nenhum apartamento nesta conta")
+    if len(candidatos) > 1:
+        numeros = ", ".join(a.numero for a in candidatos)
+        erro(f"a conta tem a instalação de mais de um apartamento ({numeros})")
+    apartamento = candidatos[0]
+
+    duplicada = (
+        db.query(Conta)
+        .filter(Conta.tipo == "energia", Conta.referencia == referencia, Conta.apartamento_id == apartamento.id)
+        .first()
+    )
+    if duplicada:
+        erro(f"o apartamento {apartamento.numero} já tem conta de luz neste mês", 409)
+
+    vencimento_lido = encontrar_vencimento(texto)
+
+    PASTA_CONTAS.mkdir(parents=True, exist_ok=True)
+    nome = f"{uuid.uuid4().hex}.pdf"
+    (PASTA_CONTAS / nome).write_bytes(conteudo)
+
+    conta = Conta(
+        tipo="energia",
+        referencia=referencia,
+        vencimento=vencimento_lido or vencimento_padrao,
+        valor_total_centavos=0,
+        arquivo=nome,
+        nome_original=(arquivo.filename or "")[:200] or None,
+        apartamento_id=apartamento.id,
+    )
+    db.add(conta)
+    db.commit()
+    return {
+        "conta": em_resposta(conta),
+        "apartamento_numero": apartamento.numero,
+        "vencimento_lido": vencimento_lido is not None,
+    }
 
 
 @router.post("/gerar-mes", response_model=esquemas.GerarMesResultado, status_code=201)

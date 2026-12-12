@@ -61,8 +61,6 @@ export interface Apartamento {
   instalacao_rge: string | null;
   ativo: boolean;
   divide_taxa_agua: boolean; // entra na divisão da taxa de serviço da água
-  wifi_rede: string | null;
-  wifi_senha: string | null;
   valor_aluguel: number | null;
   aluguel_desde: string | null; // "AAAA-MM-DD"
   valor_condominio: number | null;
@@ -81,8 +79,6 @@ export interface ApartamentoEntrada {
   qtd_moradores: string; // texto, para aceitar "1,5"
   ativo: boolean;
   divide_taxa_agua?: boolean; // não enviado = mantém
-  wifi_rede?: string; // vazio = apaga
-  wifi_senha?: string;
   // Valores mensais (texto, para aceitar "1.200,00"). Não enviado = mantém; vazio = não cobra.
   valor_aluguel?: string;
   aluguel_desde?: string; // "AAAA-MM-DD" ou vazio
@@ -179,6 +175,21 @@ export interface AdministradoraCriada {
   senha: string; // provisória, aparece uma vez só
 }
 
+// ---------- Wi-Fi ----------
+
+export interface RedeWifi {
+  id: number;
+  nome: string;
+  senha: string | null;
+  apartamentos: { id: number; numero: string }[];
+}
+
+export interface RedeWifiEntrada {
+  nome: string;
+  senha: string;
+  apartamento_ids: number[];
+}
+
 // ---------- Contas ----------
 
 export type TipoConta = 'energia' | 'agua' | 'aluguel' | 'condominio' | 'iptu' | 'internet';
@@ -208,6 +219,13 @@ export interface Conta {
   nome_original: string | null;
   criado_em: string;
   cobrancas: Cobranca[];
+}
+
+/** Resposta de uma conta de luz enviada no lote. */
+export interface LuzAutomatica {
+  conta: Conta;
+  apartamento_numero: string;
+  vencimento_lido: boolean; // o vencimento veio do PDF
 }
 
 export interface GerarMesResultado {
@@ -260,8 +278,7 @@ export interface Painel {
     itens: Pick<Item, 'nome' | 'tipo_nome' | 'descricao' | 'numero_serie' | 'quantidade'>[];
     valor_aluguel: number | null;
     valor_internet: number | null;
-    wifi_rede: string | null;
-    wifi_senha: string | null;
+    redes_wifi: { nome: string; senha: string | null }[];
   }[];
   endereco: Omit<Predio, 'cep' | 'preenchido'> | null;
   avisos: Pick<Aviso, 'id' | 'titulo' | 'texto' | 'criado_em'>[];

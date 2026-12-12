@@ -14,12 +14,15 @@ import {
   Conta,
   ContaEntrada,
   GerarMesResultado,
+  LuzAutomatica,
   Item,
   ItemEntrada,
   Morador,
   MoradorDetalhe,
   MoradorEntrada,
   Painel,
+  RedeWifi,
+  RedeWifiEntrada,
   PedidoDeSenha,
   Predio,
   PredioEntrada,
@@ -189,6 +192,15 @@ export class ApiService {
     return this.http.post<Conta>(this.contas, form);
   }
 
+  /** Envia uma conta de luz; o sistema descobre o apartamento pelo número da instalação. */
+  luzAutomatica(referencia: string, vencimento: string, arquivo: File): Observable<LuzAutomatica> {
+    const form = new FormData();
+    form.append('referencia', referencia);
+    form.append('vencimento', vencimento);
+    form.append('arquivo', arquivo);
+    return this.http.post<LuzAutomatica>(`${this.contas}/luz-automatica`, form);
+  }
+
   /** Cria as cobranças de aluguel, condomínio, IPTU e internet do mês. */
   gerarCobrancasDoMes(referencia: string, vencimento: string): Observable<GerarMesResultado> {
     return this.http.post<GerarMesResultado>(`${this.contas}/gerar-mes`, { referencia, vencimento });
@@ -229,5 +241,25 @@ export class ApiService {
 
   senhaProvisoriaDeAdministradora(id: number): Observable<SenhaProvisoria> {
     return this.http.post<SenhaProvisoria>(`${this.administradoras}/${id}/senha-provisoria`, {});
+  }
+
+  // ---------- Wi-Fi ----------
+
+  private readonly wifi = '/api/admin/wifi';
+
+  listarRedes(): Observable<RedeWifi[]> {
+    return this.http.get<RedeWifi[]>(this.wifi);
+  }
+
+  criarRede(dados: RedeWifiEntrada): Observable<RedeWifi> {
+    return this.http.post<RedeWifi>(this.wifi, dados);
+  }
+
+  atualizarRede(id: number, dados: RedeWifiEntrada): Observable<RedeWifi> {
+    return this.http.put<RedeWifi>(`${this.wifi}/${id}`, dados);
+  }
+
+  excluirRede(id: number): Observable<unknown> {
+    return this.http.delete(`${this.wifi}/${id}`);
   }
 }

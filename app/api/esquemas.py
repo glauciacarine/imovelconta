@@ -85,8 +85,6 @@ class Apartamento(Esquema):
     instalacao_rge: str | None
     ativo: bool
     divide_taxa_agua: bool
-    wifi_rede: str | None
-    wifi_senha: str | None
     valor_aluguel: float | None
     aluguel_desde: date | None
     valor_condominio: float | None
@@ -105,8 +103,6 @@ class ApartamentoEntrada(BaseModel):
     qtd_moradores: float | str | None = None  # aceita 1,5
     ativo: bool = True
     divide_taxa_agua: bool | None = None  # não enviado = mantém o atual
-    wifi_rede: str | None = None  # não enviado = mantém; vazio = apaga
-    wifi_senha: str | None = None
     # Valores mensais. Não enviado (None) = mantém o atual; texto vazio = não cobra.
     valor_aluguel: str | None = None
     aluguel_desde: str | None = None  # "AAAA-MM-DD"; não enviado = mantém; vazio = sem data
@@ -219,6 +215,26 @@ class AdministradoraCriada(BaseModel):
     senha: str  # provisória, mostrada uma vez só
 
 
+# ---------- Wi-Fi ----------
+
+class ApartamentoDaRede(Esquema):
+    id: int
+    numero: str
+
+
+class RedeWifi(Esquema):
+    id: int
+    nome: str
+    senha: str | None
+    apartamentos: list[ApartamentoDaRede]
+
+
+class RedeWifiEntrada(BaseModel):
+    nome: str
+    senha: str | None = None
+    apartamento_ids: list[int] = []
+
+
 # ---------- Contas ----------
 
 class Cobranca(BaseModel):
@@ -252,6 +268,13 @@ class MarcarPaga(BaseModel):
     paga: bool
 
 
+class LuzAutomatica(BaseModel):
+    """Resultado de uma conta de luz enviada no lote."""
+    conta: Conta
+    apartamento_numero: str
+    vencimento_lido: bool  # o vencimento veio do PDF (e não do campo padrão)
+
+
 class GerarMes(BaseModel):
     referencia: str  # "AAAA-MM"
     vencimento: str | None = None
@@ -274,6 +297,11 @@ class ItemDoMorador(Esquema):
     quantidade: int
 
 
+class RedeDoMorador(Esquema):
+    nome: str
+    senha: str | None
+
+
 class ApartamentoDoMorador(Esquema):
     id: int
     numero: str
@@ -282,8 +310,7 @@ class ApartamentoDoMorador(Esquema):
     valor_aluguel: float | None
     valor_internet: float | None
     # Wi-Fi: só os apartamentos da própria pessoa chegam aqui
-    wifi_rede: str | None
-    wifi_senha: str | None
+    redes_wifi: list["RedeDoMorador"]
 
 
 class AvisoDoMorador(Esquema):

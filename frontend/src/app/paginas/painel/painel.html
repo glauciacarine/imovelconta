@@ -44,41 +44,43 @@
               </div>
             }
 
-            @if (apartamento.wifi_rede || apartamento.wifi_senha) {
+            @if (apartamento.redes_wifi.length) {
               <div class="wifi">
                 <div class="wifi__titulo">
                   <span class="wifi__icone"><app-icone nome="wifi" /></span>
-                  <strong>Wi-Fi do apartamento</strong>
+                  <strong>{{ apartamento.redes_wifi.length > 1 ? 'Redes Wi-Fi' : 'Wi-Fi do apartamento' }}</strong>
                 </div>
 
-                @if (apartamento.wifi_rede) {
-                  <div class="wifi__linha">
-                    <span class="dica">Rede</span>
-                    <span class="wifi__valor">{{ apartamento.wifi_rede }}</span>
-                    <button type="button" class="botao botao--pequeno botao--contorno"
-                            (click)="copiarWifi(apartamento.wifi_rede, 'rede-' + apartamento.id)">
-                      {{ wifiCopiado() === 'rede-' + apartamento.id ? 'Copiado!' : 'Copiar' }}
-                    </button>
-                  </div>
-                }
+                @for (rede of apartamento.redes_wifi; track $index; let i = $index) {
+                  <div class="wifi__rede">
+                    <div class="wifi__linha">
+                      <span class="dica">Rede</span>
+                      <span class="wifi__valor">{{ rede.nome }}</span>
+                      <button type="button" class="botao botao--pequeno botao--contorno"
+                              (click)="copiarWifi(rede.nome, 'rede-' + apartamento.id + '-' + i)">
+                        {{ wifiCopiado() === 'rede-' + apartamento.id + '-' + i ? 'Copiado!' : 'Copiar' }}
+                      </button>
+                    </div>
 
-                @if (apartamento.wifi_senha) {
-                  <div class="wifi__linha">
-                    <span class="dica">Senha</span>
-                    <span class="wifi__valor wifi__senha"
-                          [class.wifi__senha--oculta]="!senhasVisiveis().has(apartamento.id)">
-                      {{ senhasVisiveis().has(apartamento.id) ? apartamento.wifi_senha : '••••••' }}
-                    </span>
-                    <span class="wifi__botoes">
-                      <button type="button" class="botao botao--pequeno botao--contorno"
-                              (click)="alternarSenha(apartamento.id)">
-                        {{ senhasVisiveis().has(apartamento.id) ? 'Esconder' : 'Mostrar' }}
-                      </button>
-                      <button type="button" class="botao botao--pequeno botao--contorno"
-                              (click)="copiarWifi(apartamento.wifi_senha, 'senha-' + apartamento.id)">
-                        {{ wifiCopiado() === 'senha-' + apartamento.id ? 'Copiado!' : 'Copiar' }}
-                      </button>
-                    </span>
+                    @if (rede.senha) {
+                      <div class="wifi__linha">
+                        <span class="dica">Senha</span>
+                        <span class="wifi__valor wifi__senha"
+                              [class.wifi__senha--oculta]="!senhaVisivel(apartamento.id, i)">
+                          {{ senhaVisivel(apartamento.id, i) ? rede.senha : '••••••' }}
+                        </span>
+                        <span class="wifi__botoes">
+                          <button type="button" class="botao botao--pequeno botao--contorno"
+                                  (click)="alternarSenha(apartamento.id, i)">
+                            {{ senhaVisivel(apartamento.id, i) ? 'Esconder' : 'Mostrar' }}
+                          </button>
+                          <button type="button" class="botao botao--pequeno botao--contorno"
+                                  (click)="copiarWifi(rede.senha, 'senha-' + apartamento.id + '-' + i)">
+                            {{ wifiCopiado() === 'senha-' + apartamento.id + '-' + i ? 'Copiado!' : 'Copiar' }}
+                          </button>
+                        </span>
+                      </div>
+                    }
                   </div>
                 }
               </div>
