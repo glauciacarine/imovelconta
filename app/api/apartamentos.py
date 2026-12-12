@@ -27,6 +27,10 @@ def _gravar_valores_mensais(apartamento: Apartamento, dados: esquemas.Apartament
     """Grava só os valores que vieram. Assim, telas que não mostram esses campos não os apagam."""
     if dados.divide_taxa_agua is not None:
         apartamento.divide_taxa_agua = dados.divide_taxa_agua
+    if dados.wifi_rede is not None:
+        apartamento.wifi_rede = dados.wifi_rede.strip()[:100] or None
+    if dados.wifi_senha is not None:
+        apartamento.wifi_senha = dados.wifi_senha.strip()[:100] or None
     if dados.aluguel_desde is not None:
         desde, mensagem = ler_vencimento(dados.aluguel_desde)  # mesma leitura de data
         if mensagem:

@@ -1,16 +1,28 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { Icone } from '../../compartilhado/icone';
 import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
 import { Painel } from '../../core/modelos';
 
+/** Cartão de aluguel ou internet no topo do painel. */
+export interface ProximoPagamento {
+  tipo: 'aluguel' | 'internet';
+  nome: string;
+  apartamento: string;
+  referencia: string | null; // null = cobrança do mês ainda não gerada
+  valor: number;
+  vencimento: string | null;
+  paga: boolean;
+}
+
 /** Painel do(a) morador(a): apartamento, contas, itens emprestados, endereço e avisos. */
 @Component({
   selector: 'app-painel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DataBrPipe, MesBrPipe, ReaisPipe],
+  imports: [RouterLink, Icone, DataBrPipe, MesBrPipe, ReaisPipe],
   templateUrl: './painel.html',
 })
 export class PainelMorador implements OnInit {
@@ -23,6 +35,10 @@ export class PainelMorador implements OnInit {
   protected readonly dados = signal<Painel | null>(null);
   protected readonly erro = signal<string | null>(null);
   protected readonly copiado = signal<number | null>(null);
+  /** Apartamentos com a senha do Wi-Fi à mostra. */
+  protected readonly senhasVisiveis = signal<Set<number>>(new Set());
+  /** Qual botão de copiar do Wi-Fi acabou de ser usado (ex.: "rede-3"). */
+  protected readonly wifiCopiado = signal<string | null>(null);
 
   /** Só os apartamentos que têm itens emprestados. */
   protected readonly apartamentosComItens = computed(
@@ -31,6 +47,40 @@ export class PainelMorador implements OnInit {
 
   /** Mostra o número do apartamento nas contas só quando a pessoa tem mais de um. */
   protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
+
+  /**
+   * Aluguel e internet: a cobrança mais recente de cada apartamento.
+   * Se ainda não foi gerada nenhuma, mostra o valor mensal cadastrado no apartamento.
+   */
+  protected readonly proximos = computed<ProximoPagamento[]>(() => {
+    const painel = this.dados();
+    if (!painel) return [];
+
+    const tipos = [
+      { tipo: 'aluguel' as const, nome: 'Aluguel', valorMensal: (a: Painel['apartamentos'][number]) => a.valor_aluguel },
+      { tipo: 'internet' as const, nome: 'Internet', valorMensal: (a: Painel['apartamentos'][number]) => a.valor_internet },
+    ];
+
+    const cartoes: ProximoPagamento[] = [];
+    for (const apartamento of painel.apartamentos) {
+      for (const { tipo, nome, valorMensal } of tipos) {
+        // As contas já vêm das mais recentes para as mais antigas
+        const ultima = painel.contas.find((c) => c.tipo === tipo && c.apartamento_numero === apartamento.numero);
+        if (ultima) {
+          cartoes.push({
+            tipo, nome, apartamento: apartamento.numero,
+            referencia: ultima.referencia, valor: ultima.valor, vencimento: ultima.vencimento, paga: ultima.paga,
+          });
+        } else if (valorMensal(apartamento)) {
+          cartoes.push({
+            tipo, nome, apartamento: apartamento.numero,
+            referencia: null, valor: valorMensal(apartamento)!, vencimento: null, paga: false,
+          });
+        }
+      }
+    }
+    return cartoes;
+  });
 
   /** Soma do que ainda falta pagar. */
   protected readonly totalEmAberto = computed(() =>
@@ -58,6 +108,22 @@ export class PainelMorador implements OnInit {
       [e.bairro, cidade].filter(Boolean).join(' – '),
       e.cep_formatado ? `CEP ${e.cep_formatado}` : '',
     ].filter(Boolean);
+  }
+
+  alternarSenha(apartamentoId: number): void {
+    this.senhasVisiveis.update((visiveis) => {
+      const novo = new Set(visiveis);
+      if (novo.has(apartamentoId)) novo.delete(apartamentoId);
+      else novo.add(apartamentoId);
+      return novo;
+    });
+  }
+
+  copiarWifi(texto: string, chave: string): void {
+    navigator.clipboard.writeText(texto).then(() => {
+      this.wifiCopiado.set(chave);
+      setTimeout(() => this.wifiCopiado.set(null), 2000);
+    });
   }
 
   copiarEndereco(apartamentoId: number, numeroApartamento: string): void {

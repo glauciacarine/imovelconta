@@ -145,3 +145,10 @@ def atualizar_banco():
     if "aluguel_desde" not in colunas:
         with engine.begin() as conexao:
             conexao.execute(text("ALTER TABLE apartamentos ADD COLUMN aluguel_desde DATE"))
+
+    # Wi-Fi de cada apartamento
+    colunas = {coluna["name"] for coluna in inspect(engine).get_columns("apartamentos")}
+    for coluna in ("wifi_rede", "wifi_senha"):
+        if coluna not in colunas:
+            with engine.begin() as conexao:
+                conexao.execute(text(f"ALTER TABLE apartamentos ADD COLUMN {coluna} VARCHAR(100)"))

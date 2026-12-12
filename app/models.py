@@ -46,6 +46,11 @@ class Apartamento(Base):
     # Ex.: o condomínio paga parte do consumo, mas não divide a taxa.
     divide_taxa_agua: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
+    # Wi-Fi do apartamento, mostrado no painel da moradora.
+    # A senha fica legível (não dá para embaralhar, porque precisa ser mostrada).
+    wifi_rede: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    wifi_senha: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
     # Valores cobrados todo mês, em centavos (vazio = não cobra).
     # O IPTU é a parcela mensal.
     valor_aluguel_centavos: Mapped[int | None] = mapped_column(Integer, nullable=True)

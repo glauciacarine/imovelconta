@@ -85,6 +85,8 @@ class Apartamento(Esquema):
     instalacao_rge: str | None
     ativo: bool
     divide_taxa_agua: bool
+    wifi_rede: str | None
+    wifi_senha: str | None
     valor_aluguel: float | None
     aluguel_desde: date | None
     valor_condominio: float | None
@@ -103,6 +105,8 @@ class ApartamentoEntrada(BaseModel):
     qtd_moradores: float | str | None = None  # aceita 1,5
     ativo: bool = True
     divide_taxa_agua: bool | None = None  # não enviado = mantém o atual
+    wifi_rede: str | None = None  # não enviado = mantém; vazio = apaga
+    wifi_senha: str | None = None
     # Valores mensais. Não enviado (None) = mantém o atual; texto vazio = não cobra.
     valor_aluguel: str | None = None
     aluguel_desde: str | None = None  # "AAAA-MM-DD"; não enviado = mantém; vazio = sem data
@@ -274,6 +278,12 @@ class ApartamentoDoMorador(Esquema):
     id: int
     numero: str
     itens: list[ItemDoMorador]
+    # Valores mensais, para a moradora saber quanto vem antes de a cobrança ser gerada
+    valor_aluguel: float | None
+    valor_internet: float | None
+    # Wi-Fi: só os apartamentos da própria pessoa chegam aqui
+    wifi_rede: str | None
+    wifi_senha: str | None
 
 
 class AvisoDoMorador(Esquema):

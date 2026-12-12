@@ -370,6 +370,55 @@ form.em-linha { margin: 0; }
 
 .endereco address { font-style: normal; line-height: 1.6; }
 
+/* Painel: apartamento e endereço no mesmo cartão */
+.apartamento-endereco { display: flex; flex-direction: column; gap: 12px; }
+/* Endereço à esquerda e Wi-Fi à direita (um embaixo do outro no celular) */
+.ficha-apartamento {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+.wifi {
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.wifi__titulo { display: flex; align-items: center; gap: 10px; }
+.wifi__icone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #e6eef8;
+    color: #2f5d8a;
+}
+.wifi__icone svg { width: 18px; height: 18px; }
+.wifi__linha {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+.wifi__valor { font-weight: 600; overflow-wrap: anywhere; }
+.wifi__senha { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.5px; }
+.wifi__senha--oculta { white-space: nowrap; overflow-wrap: normal; }
+.wifi__botoes { display: flex; gap: 6px; }
+.apartamento-endereco + .apartamento-endereco { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--cor-borda); }
+.selo-apartamento {
+    align-self: flex-start;
+    background: var(--cor-primaria-clara);
+    color: var(--cor-primaria-escura);
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+}
+
 /* Itens emprestados */
 .subtitulo-secao { font-size: 1rem; margin: 24px 0 12px; }
 .form-item { margin-top: 8px; }
@@ -450,7 +499,61 @@ textarea { resize: vertical; line-height: 1.5; }
 .conta-admin__topo .acoes { align-items: center; }
 .conta-admin td, .conta-admin th { padding: 8px 10px; }
 .valor-contas { white-space: nowrap; }
-.linha-luz { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lista-luz { display: flex; flex-direction: column; gap: 10px; }
+
+.conta-luz {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+}
+.conta-luz:hover { background: #faf9f6; border-color: var(--cor-primaria); }
+
+.conta-luz__icone {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--cor-alerta-fundo);
+    color: var(--cor-alerta);
+}
+.conta-luz__icone svg { width: 22px; height: 22px; }
+.conta-luz__icone--aluguel { background: var(--cor-primaria-clara); color: var(--cor-primaria); }
+.conta-luz__icone--internet { background: #e6eef8; color: #2f5d8a; }
+.conta-luz--fixa:hover { background: none; border-color: var(--cor-borda); } /* não é clicável */
+
+.conta-luz__texto { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.conta-luz__texto .dica { margin-top: 2px; }
+
+.conta-luz__acao {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--cor-primaria);
+    border-radius: 8px;
+    color: var(--cor-primaria);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.conta-luz__acao svg { width: 16px; height: 16px; }
+.conta-luz:hover .conta-luz__acao { background: var(--cor-primaria); color: #fff; }
+
+@media (max-width: 760px) {
+    .conta-luz { gap: 10px; padding: 10px; }
+    .conta-luz__icone { width: 36px; height: 36px; }
+    .conta-luz__acao { padding: 8px; }
+    .conta-luz__rotulo { display: none; } /* no celular, só o ícone do PDF */
+}
 
 /* ---------- Página inicial ---------- */
 
