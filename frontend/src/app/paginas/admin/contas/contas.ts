@@ -6,7 +6,7 @@ import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
-import { Apartamento, Cobranca, Conta } from '../../../core/modelos';
+import { Apartamento, Cobranca, Conta, LeituraAgua } from '../../../core/modelos';
 
 /** Colunas do resumo, na ordem da planilha de controle. */
 const COLUNAS_RESUMO = ['aluguel', 'agua', 'condominio', 'iptu', 'internet'] as const;
@@ -53,13 +53,8 @@ export class Contas implements OnInit {
   protected readonly resultadoGerar = signal<string | null>(null);
   protected readonly erroGerar = signal<string | null>(null);
 
-  protected readonly apartamentosAtivos = computed(() =>
-    ordenarLista(
-      this.apartamentos().filter((a) => a.ativo),
-      (a) => a.numero,
-      'asc',
-    ),
-  );
+  /** Para a conta de luz: todos, até os inativos (apartamento vazio também recebe conta). */
+  protected readonly todosApartamentos = computed(() => ordenarLista(this.apartamentos(), (a) => a.numero, 'asc'));
 
   /** Soma do que ainda falta receber, para mostrar no topo. */
   protected readonly emAberto = computed(() =>
@@ -193,9 +188,53 @@ export class Contas implements OnInit {
     return this.form.controls.tipo.value === 'energia';
   }
 
+  // ---------- Leitura do PDF da água ----------
+
+  protected readonly leituraAgua = signal<LeituraAgua | null>(null);
+  protected readonly lendoAgua = signal(false);
+  protected readonly erroLeitura = signal<string | null>(null);
+
   escolherArquivo(evento: Event): void {
     const campo = evento.target as HTMLInputElement;
     this.arquivo.set(campo.files?.[0] ?? null);
+    this.lerPdfDaAgua();
+  }
+
+  mudouTipo(): void {
+    if (this.ehEnergia()) {
+      this.leituraAgua.set(null);
+      this.erroLeitura.set(null);
+    } else {
+      this.lerPdfDaAgua();
+    }
+  }
+
+  /** Na água: lê o PDF escolhido e preenche total, taxa, vencimento e mês. Nada é gravado aqui. */
+  private lerPdfDaAgua(): void {
+    const arquivo = this.arquivo();
+    this.leituraAgua.set(null);
+    this.erroLeitura.set(null);
+    if (this.ehEnergia() || !arquivo) return;
+
+    this.lendoAgua.set(true);
+    this.api.lerAgua(arquivo).subscribe({
+      next: (leitura) => {
+        const reais = (valor: number | null) =>
+          valor === null ? '' : valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        this.form.patchValue({
+          valor: reais(leitura.total) || this.form.controls.valor.value,
+          taxa_servico: reais(leitura.taxa) || this.form.controls.taxa_servico.value,
+          vencimento: leitura.vencimento ?? this.form.controls.vencimento.value,
+          referencia: leitura.referencia_sugerida ?? this.form.controls.referencia.value,
+        });
+        this.leituraAgua.set(leitura);
+        this.lendoAgua.set(false);
+      },
+      error: (erro) => {
+        this.erroLeitura.set(mensagemDeErro(erro));
+        this.lendoAgua.set(false);
+      },
+    });
   }
 
   lancar(campoArquivo: HTMLInputElement): void {
@@ -233,6 +272,7 @@ export class Contas implements OnInit {
           this.form.patchValue({ valor: '', taxa_servico: '', vencimento: '', apartamento_id: null });
           this.form.markAsUntouched();
           this.arquivo.set(null);
+          this.leituraAgua.set(null);
           campoArquivo.value = '';
           this.salvando.set(false);
           this.lancada.set(true);

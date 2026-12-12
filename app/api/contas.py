@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.api import esquemas
 from app.api.dependencias import administradora_da_api, erro, usuario_da_api
 from app.config import PASTA_CONTAS, TAMANHO_MAXIMO_PDF
-from app.leitura_pdf import encontrar_apartamentos, encontrar_vencimento, extrair_texto
+from app.leitura_pdf import encontrar_apartamentos, encontrar_vencimento, extrair_texto, ler_conta_de_agua
 from app.database import get_db
 from app.models import TIPOS_CONTA, TIPOS_FIXOS, Apartamento, Cobranca, Conta, Usuario, UsuarioApartamento
 from app.regras import (
@@ -109,8 +109,8 @@ async def lancar(
     """Lança uma conta com o PDF.
 
     Luz: só o PDF, para o apartamento escolhido. Não vira cobrança (sem valor, sem "paga").
-    Água: a taxa de serviço é dividida igualmente entre os apartamentos ativos,
-    e o resto pelo número de moradores de cada apartamento.
+    Água: a taxa de serviço é dividida igualmente entre os apartamentos que dividem a taxa
+    (ativos ou não), e o resto pelo número de moradores de cada apartamento.
     """
     tipo, mensagem = ler_tipo_conta(tipo)
     if mensagem:
@@ -183,6 +183,75 @@ async def lancar(
     return em_resposta(conta)
 
 
+def _reais(centavos: int | None) -> float | None:
+    return None if centavos is None else centavos / 100
+
+
+@router.post("/agua/ler", response_model=esquemas.LeituraAgua)
+async def ler_agua(arquivo: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Lê o PDF da conta de água e mostra como ficaria a divisão. Não grava nada.
+
+    A tela usa o resultado para preencher o formulário; o lançamento continua
+    sendo feito pelo botão "Lançar", depois de você conferir.
+    """
+    conteudo = await arquivo.read(TAMANHO_MAXIMO_PDF + 1)
+    if len(conteudo) > TAMANHO_MAXIMO_PDF:
+        erro("O PDF é grande demais (máximo de 10 MB).")
+    if not conteudo.startswith(b"%PDF-"):
+        erro("O arquivo precisa ser um PDF.")
+
+    texto, mensagem = extrair_texto(conteudo, layout=True)
+    if mensagem:
+        erro(f"Não deu para ler a conta: {mensagem}.")
+    lido = ler_conta_de_agua(texto)
+
+    avisos = []
+    if lido["total"] is None:
+        avisos.append("Não encontrei o total da conta. Preencha o valor total.")
+    if lido["taxa"] is None:
+        avisos.append("Não encontrei o serviço básico (taxa de serviço). Preencha a taxa.")
+    if lido["vencimento"] is None:
+        avisos.append("Não encontrei o vencimento.")
+    partes_conhecidas = [lido[k] for k in ("agua", "esgoto", "taxa")]
+    if lido["total"] is not None and None not in partes_conhecidas and sum(partes_conhecidas) != lido["total"]:
+        avisos.append(
+            "Água + esgoto + serviço básico não fecha com o total: a conta tem outros itens. "
+            "Eles entram no consumo, dividido pelos moradores."
+        )
+
+    apartamentos = db.query(Apartamento).all()
+    divisao, soma = [], 0
+    if lido["total"] is not None and lido["taxa"] is not None:
+        partes, mensagem = dividir_conta_de_agua(lido["total"], lido["taxa"], apartamentos)
+        if mensagem:
+            avisos.append(mensagem)
+        for apto, taxa, consumo in partes:
+            divisao.append({
+                "apartamento_numero": apto.numero,
+                "qtd_moradores": apto.qtd_moradores,
+                "taxa": taxa / 100,
+                "consumo": consumo / 100,
+                "valor": (taxa + consumo) / 100,
+            })
+            soma += taxa + consumo
+
+    vencimento = lido["vencimento"]
+    return {
+        "agua": _reais(lido["agua"]),
+        "esgoto": _reais(lido["esgoto"]),
+        "taxa": _reais(lido["taxa"]),
+        "total": _reais(lido["total"]),
+        "referencia_fatura": lido["referencia"],
+        "referencia_sugerida": f"{vencimento.year}-{vencimento.month:02d}" if vencimento else None,
+        "vencimento": vencimento,
+        "apartamentos_taxa": sum(1 for a in apartamentos if a.divide_taxa_agua),
+        "total_moradores": sum(a.qtd_moradores or 0 for a in apartamentos if (a.qtd_moradores or 0) > 0),
+        "divisao": divisao,
+        "soma": soma / 100,
+        "avisos": avisos,
+    }
+
+
 @router.post("/luz-automatica", response_model=esquemas.LuzAutomatica, status_code=201)
 async def luz_automatica(
     referencia: str = Form(...),
@@ -213,7 +282,8 @@ async def luz_automatica(
     if mensagem:
         erro(mensagem)
 
-    candidatos = encontrar_apartamentos(texto, db.query(Apartamento).filter(Apartamento.ativo == True).all())  # noqa: E712
+    # Procura em todos os apartamentos, ativos ou não: apartamento vazio também recebe conta de luz
+    candidatos = encontrar_apartamentos(texto, db.query(Apartamento).all())
     if not candidatos:
         erro("não encontrei o número da instalação de nenhum apartamento nesta conta")
     if len(candidatos) > 1:
@@ -248,7 +318,7 @@ async def luz_automatica(
     db.commit()
     return {
         "conta": em_resposta(conta),
-        "apartamento_numero": apartamento.numero,
+        "apartamento_numero": apartamento.numero if apartamento.ativo else f"{apartamento.numero} (inativo)",
         "vencimento_lido": vencimento_lido is not None,
     }
 

@@ -14,6 +14,7 @@ import {
   Conta,
   ContaEntrada,
   GerarMesResultado,
+  LeituraAgua,
   LuzAutomatica,
   Item,
   ItemEntrada,
@@ -190,6 +191,13 @@ export class ApiService {
     }
     form.append('arquivo', dados.arquivo);
     return this.http.post<Conta>(this.contas, form);
+  }
+
+  /** Lê o PDF da água e devolve os valores e a divisão. Não grava nada. */
+  lerAgua(arquivo: File): Observable<LeituraAgua> {
+    const form = new FormData();
+    form.append('arquivo', arquivo);
+    return this.http.post<LeituraAgua>(`${this.contas}/agua/ler`, form);
   }
 
   /** Envia uma conta de luz; o sistema descobre o apartamento pelo número da instalação. */

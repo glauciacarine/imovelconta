@@ -1,8 +1,11 @@
-"""Leitura das contas de luz em PDF: de qual apartamento é e quando vence.
+"""Leitura das contas em PDF.
 
-O apartamento é descoberto pelo número da instalação (cadastrado em cada
-apartamento), que vem impresso na conta. O vencimento é procurado perto
-da palavra "vencimento".
+Luz: de qual apartamento é e quando vence. O apartamento é descoberto pelo
+número da instalação (cadastrado em cada apartamento), que vem impresso na conta.
+O vencimento é procurado perto da palavra "vencimento".
+
+Água (Corsan): valor da água, do esgoto, do serviço básico (a taxa de serviço),
+total, mês de referência e vencimento.
 """
 import io
 import re
@@ -13,15 +16,20 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 
-def extrair_texto(conteudo: bytes) -> tuple[str | None, str | None]:
-    """Devolve (texto, erro). O erro explica por que não deu para ler."""
+def extrair_texto(conteudo: bytes, layout: bool = False) -> tuple[str | None, str | None]:
+    """Devolve (texto, erro). O erro explica por que não deu para ler.
+
+    layout=True mantém cada linha da tabela junta ("VALOR AGUA ... 429.78"),
+    o que facilita achar o valor ao lado de cada descrição.
+    """
     try:
         leitor = PdfReader(io.BytesIO(conteudo))
         if leitor.is_encrypted:
             # Alguns PDFs são "protegidos" sem senha de abertura; esses abrem com senha vazia
             if not leitor.decrypt(""):
                 return None, "o PDF está protegido por senha"
-        texto = "\n".join(pagina.extract_text() or "" for pagina in leitor.pages)
+        modo = {"extraction_mode": "layout"} if layout else {}
+        texto = "\n".join(pagina.extract_text(**modo) or "" for pagina in leitor.pages)
     except (PdfReadError, ValueError, KeyError, TypeError):
         return None, "não consegui abrir o PDF"
     except Exception:  # noqa: BLE001 (PDF malformado pode dar qualquer erro)
@@ -68,3 +76,64 @@ def encontrar_vencimento(texto: str) -> date | None:
             except ValueError:
                 continue
     return None
+
+
+# ---------- Conta de água (Corsan) ----------
+
+# Valor em dinheiro como aparece na fatura: "1,034.12", "1.034,12", "429.78" ou "429,78"
+_VALOR = r"\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?!\d)"
+
+
+def ler_valor_fatura(texto: str) -> int:
+    """Converte "1,034.12" ou "1.034,12" em centavos (103412).
+
+    O separador dos centavos é sempre o último, seguido de dois dígitos.
+    """
+    so_numeros = re.sub(r"\D", "", texto)
+    return int(so_numeros)
+
+
+def _valor_da_linha(texto: str, descricao: str) -> int | None:
+    """Primeiro valor na mesma linha da descrição (ex.: "VALOR ESGOTO ... 300.61")."""
+    for linha in texto.splitlines():
+        achou = re.search(rf"(?<![A-Z]){descricao}(?![A-Z])(.*)", _sem_acento(linha).upper())
+        if achou:
+            valor = re.search(_VALOR, achou.group(1))
+            if valor:
+                return ler_valor_fatura(valor.group())
+    return None
+
+
+def ler_conta_de_agua(texto: str) -> dict:
+    """Lê os valores da fatura da Corsan (texto extraído com layout=True).
+
+    Devolve um dicionário com agua, esgoto, taxa e total em centavos (None se não achou),
+    referencia ("AAAA-MM", o mês impresso na fatura) e vencimento (date).
+    """
+    total = _valor_da_linha(texto, "TOTAL")
+    # "TOTAL A PAGAR" é só o título do quadro; a linha da tabela é "TOTAL  1,034.12"
+    referencia = vencimento = None
+
+    # No quadro de pagamento: "11/2026   11/12/2026   R$ 1,034.12" (mês, vencimento e total).
+    # O último que aparece é o certo: o primeiro é a emissão, no cabeçalho.
+    pagamento = re.findall(rf"(\d{{2}})/(\d{{4}})\s+(\d{{2}})/(\d{{2}})/(\d{{4}})\s+R\$\s*({_VALOR})", texto)
+    if pagamento:
+        mes, ano, dia, mes_venc, ano_venc, valor = pagamento[-1]
+        referencia = f"{ano}-{mes}"
+        try:
+            vencimento = date(int(ano_venc), int(mes_venc), int(dia))
+        except ValueError:
+            vencimento = None
+        if total is None:
+            total = ler_valor_fatura(valor)
+    if vencimento is None:
+        vencimento = encontrar_vencimento(texto)
+
+    return {
+        "agua": _valor_da_linha(texto, "VALOR AGUA"),
+        "esgoto": _valor_da_linha(texto, "VALOR ESGOTO"),
+        "taxa": _valor_da_linha(texto, "SERVICO BASICO AGUA"),
+        "total": total,
+        "referencia": referencia,
+        "vencimento": vencimento,
+    }

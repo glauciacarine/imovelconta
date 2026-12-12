@@ -402,10 +402,11 @@ def dividir_conta_de_agua(
 ) -> tuple[list[tuple[Apartamento, int, int]], str | None]:
     """Divide a conta de água do prédio. Devolve (apartamento, taxa, consumo) para cada um.
 
-    - Taxa de serviço: em partes iguais entre os apartamentos ativos que dividem
-      a taxa (inclusive os vazios). Quem não divide (ex.: o condomínio) não paga taxa.
+    - Taxa de serviço: em partes iguais entre todos os apartamentos marcados para
+      dividir a taxa, ativos ou não (inclusive os vazios). Quem não divide
+      (ex.: o condomínio) não paga taxa.
     - Consumo (total menos a taxa): pelo número de moradores, entre os
-      apartamentos ativos com moradores (inclusive o condomínio, se tiver).
+      apartamentos com moradores (inclusive o condomínio, se tiver).
 
     O valor de cada apartamento é arredondado para o centavo mais próximo,
     do mesmo jeito que na planilha de controle. A diferença de poucos
@@ -414,27 +415,27 @@ def dividir_conta_de_agua(
     if not 0 <= taxa_centavos <= total_centavos:
         return [], "A taxa de serviço não pode ser maior que o valor total da conta."
 
-    ativos = sorted((a for a in apartamentos if a.ativo), key=lambda a: chave_numero(a.numero))
-    if not ativos:
-        return [], "Não há apartamentos ativos para dividir a conta."
+    todos = sorted(apartamentos, key=lambda a: chave_numero(a.numero))
+    if not todos:
+        return [], "Não há apartamentos cadastrados para dividir a conta."
 
     consumo_total = total_centavos - taxa_centavos
-    total_moradores = sum(a.qtd_moradores or 0 for a in ativos if (a.qtd_moradores or 0) > 0)
+    total_moradores = sum(a.qtd_moradores or 0 for a in todos if (a.qtd_moradores or 0) > 0)
     if consumo_total > 0 and not total_moradores:
         return [], (
-            "Nenhum apartamento ativo tem número de moradores cadastrado. "
+            "Nenhum apartamento tem número de moradores cadastrado. "
             "Preencha em Apartamentos para poder dividir a água."
         )
 
-    dividem_taxa = [a for a in ativos if a.divide_taxa_agua]
+    dividem_taxa = [a for a in todos if a.divide_taxa_agua]
     if taxa_centavos and not dividem_taxa:
-        return [], "Nenhum apartamento ativo está marcado para dividir a taxa de serviço."
+        return [], "Nenhum apartamento está marcado para dividir a taxa de serviço."
 
     taxa_exata = taxa_centavos / len(dividem_taxa) if dividem_taxa else 0
     parte_taxa = arredondar_centavos(taxa_exata)
 
     partes = []
-    for apartamento in ativos:
+    for apartamento in todos:
         taxa_do_apto = taxa_exata if apartamento.divide_taxa_agua else 0
         moradores = apartamento.qtd_moradores or 0
         consumo_exato = consumo_total * moradores / total_moradores if moradores > 0 else 0

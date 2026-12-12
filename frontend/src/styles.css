@@ -858,3 +858,8 @@ textarea.ng-invalid.ng-touched {
     .etiqueta { background: none !important; padding: 0; }
     tr { break-inside: avoid; }
 }
+
+/* Leitura do PDF da água */
+.leitura-agua { border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 12px 14px; margin-bottom: 16px; background: #faf9f6; }
+.leitura-agua p { margin: 0 0 8px; }
+.leitura-agua__valores { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; }

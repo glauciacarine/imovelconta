@@ -222,6 +222,31 @@ export interface Conta {
 }
 
 /** Resposta de uma conta de luz enviada no lote. */
+/** Uma linha da divisão da água, para conferir antes de lançar. */
+export interface ParteAgua {
+  apartamento_numero: string;
+  qtd_moradores: number | null;
+  taxa: number;
+  consumo: number;
+  valor: number;
+}
+
+/** O que o sistema leu do PDF da água (nada é gravado ao ler). */
+export interface LeituraAgua {
+  agua: number | null;
+  esgoto: number | null;
+  taxa: number | null; // serviço básico
+  total: number | null;
+  referencia_fatura: string | null; // mês impresso na fatura
+  referencia_sugerida: string | null; // mês do vencimento
+  vencimento: string | null;
+  apartamentos_taxa: number;
+  total_moradores: number;
+  divisao: ParteAgua[];
+  soma: number;
+  avisos: string[];
+}
+
 export interface LuzAutomatica {
   conta: Conta;
   apartamento_numero: string;

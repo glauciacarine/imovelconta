@@ -268,6 +268,30 @@ class MarcarPaga(BaseModel):
     paga: bool
 
 
+class ParteAgua(BaseModel):
+    apartamento_numero: str
+    qtd_moradores: float | None
+    taxa: float
+    consumo: float
+    valor: float
+
+
+class LeituraAgua(BaseModel):
+    """O que foi lido do PDF da água, com a divisão para conferir antes de lançar."""
+    agua: float | None
+    esgoto: float | None
+    taxa: float | None  # serviço básico
+    total: float | None
+    referencia_fatura: str | None  # mês impresso na fatura ("AAAA-MM")
+    referencia_sugerida: str | None  # mês do vencimento: é nele que a cobrança entra
+    vencimento: date | None
+    apartamentos_taxa: int  # entre quantos apartamentos a taxa é dividida
+    total_moradores: float
+    divisao: list[ParteAgua]
+    soma: float
+    avisos: list[str]
+
+
 class LuzAutomatica(BaseModel):
     """Resultado de uma conta de luz enviada no lote."""
     conta: Conta

@@ -283,19 +283,88 @@
     <form [formGroup]="form" (ngSubmit)="lancar(campoArquivo)">
       <div class="campo">
         <label for="tipo">Tipo</label>
-        <select id="tipo" formControlName="tipo">
+        <select id="tipo" formControlName="tipo" (change)="mudouTipo()">
           <option value="energia">Luz (só o PDF, para um apartamento)</option>
           <option value="agua">Água (prédio, dividida)</option>
         </select>
       </div>
+
+      <div class="campo">
+        <label for="arquivo">PDF da conta</label>
+        <input type="file" id="arquivo" accept="application/pdf,.pdf" #campoArquivo (change)="escolherArquivo($event)">
+        <div class="dica">
+          Até 10 MB.
+          @if (!ehEnergia()) {
+            Na água, o sistema lê o PDF e preenche os campos abaixo. Confira antes de lançar.
+          }
+        </div>
+      </div>
+
+      @if (!ehEnergia()) {
+        @if (lendoAgua()) {
+          <p class="dica">Lendo o PDF...</p>
+        }
+        @if (erroLeitura()) {
+          <div class="aviso aviso--erro">{{ erroLeitura() }} Preencha os campos à mão.</div>
+        }
+        @if (leituraAgua(); as leitura) {
+          <div class="leitura-agua">
+            <p><strong>Lido do PDF</strong></p>
+            <ul class="leitura-agua__valores">
+              <li>Água <strong>{{ leitura.agua | reais }}</strong></li>
+              <li>Esgoto <strong>{{ leitura.esgoto | reais }}</strong></li>
+              <li>Serviço básico <strong>{{ leitura.taxa | reais }}</strong></li>
+              <li>Total <strong>{{ leitura.total | reais }}</strong></li>
+            </ul>
+            @if (leitura.referencia_fatura && leitura.referencia_sugerida && leitura.referencia_fatura !== leitura.referencia_sugerida) {
+              <p class="dica">
+                A fatura é de {{ leitura.referencia_fatura | mesBr }} e vence em {{ leitura.vencimento | dataBr }}.
+                Coloquei no mês do vencimento ({{ leitura.referencia_sugerida | mesBr }}). Se for outro, mude o "Mês da conta".
+              </p>
+            }
+            @for (aviso of leitura.avisos; track aviso) {
+              <div class="aviso aviso--erro">{{ aviso }}</div>
+            }
+            @if (leitura.divisao.length) {
+              <p class="dica">
+                Taxa dividida por {{ leitura.apartamentos_taxa }} apartamentos.
+                Consumo ({{ (leitura.total ?? 0) - (leitura.taxa ?? 0) | reais }}) dividido por
+                {{ leitura.total_moradores | numeroBr }} moradores.
+              </p>
+              <div class="tabela-rolagem">
+                <table class="tabela-resumo">
+                  <thead>
+                    <tr><th>Apto</th><th>Pessoas</th><th>Taxa</th><th>Consumo</th><th>Valor</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (parte of leitura.divisao; track parte.apartamento_numero) {
+                      <tr>
+                        <td><strong>{{ parte.apartamento_numero }}</strong></td>
+                        <td>{{ parte.qtd_moradores | numeroBr }}</td>
+                        <td>{{ parte.taxa | reais }}</td>
+                        <td>{{ parte.consumo | reais }}</td>
+                        <td><strong>{{ parte.valor | reais }}</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr><td colspan="4"><strong>Soma</strong></td><td><strong>{{ leitura.soma | reais }}</strong></td></tr>
+                  </tfoot>
+                </table>
+              </div>
+              <p class="dica">Esta divisão usa os valores do PDF. Se você mudar o total ou a taxa, ela é refeita ao lançar.</p>
+            }
+          </div>
+        }
+      }
 
       @if (ehEnergia()) {
         <div class="campo">
           <label for="apartamento_id">Apartamento</label>
           <select id="apartamento_id" formControlName="apartamento_id">
             <option [ngValue]="null">Escolha...</option>
-            @for (apartamento of apartamentosAtivos(); track apartamento.id) {
-              <option [ngValue]="apartamento.id">{{ apartamento.numero }}</option>
+            @for (apartamento of todosApartamentos(); track apartamento.id) {
+              <option [ngValue]="apartamento.id">{{ apartamento.numero }}{{ apartamento.ativo ? '' : ' (inativo)' }}</option>
             }
           </select>
         </div>
@@ -324,17 +393,11 @@
           <label for="taxa_servico">Taxa de serviço</label>
           <input type="text" id="taxa_servico" formControlName="taxa_servico" inputmode="decimal" placeholder="Ex.: 45,00">
           <div class="dica">
-            Obrigatória. É parte do valor total: dividida igualmente entre todos os apartamentos ativos,
-            e o restante, pelo número de moradores.
+            Obrigatória (na Corsan é o "serviço básico"). É parte do valor total: dividida igualmente entre
+            os apartamentos marcados para dividir a taxa, ativos ou não, e o restante, pelo número de moradores.
           </div>
         </div>
       }
-
-      <div class="campo">
-        <label for="arquivo">PDF da conta</label>
-        <input type="file" id="arquivo" accept="application/pdf,.pdf" #campoArquivo (change)="escolherArquivo($event)">
-        <div class="dica">Até 10 MB.</div>
-      </div>
 
       <div class="botoes">
         <button type="submit" class="botao" [disabled]="salvando()">
