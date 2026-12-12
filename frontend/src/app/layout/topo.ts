@@ -1,29 +1,76 @@
-import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import { Logotipo } from '../compartilhado/logotipo';
 import { AuthService } from '../core/auth.service';
 import { PedidosSenhaService } from '../core/pedidos-senha.service';
 
-/** Barra do topo: logotipo e menu, que muda conforme quem está logado. */
+type Grupo = 'cobrancas' | 'cadastros';
+
+/** Páginas de cada grupo do menu do administrador. */
+const PAGINAS: Record<Grupo, string[]> = {
+  cobrancas: ['/admin/contas', '/admin/historico'],
+  cadastros: ['/admin/apartamentos', '/admin/moradores', '/admin/wifi', '/admin/predio', '/admin/administradores'],
+};
+
+/**
+ * Barra do topo: logotipo e menu, que muda conforme quem está logado.
+ * O menu do administrador fica agrupado: Painel · Cobranças ▾ · Cadastros ▾ · Avisos.
+ */
 @Component({
   selector: 'app-topo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive, Logotipo],
   templateUrl: './topo.html',
+  host: { '(document:click)': 'cliqueFora($event)', '(document:keydown.escape)': 'aberto.set(null)' },
 })
 export class Topo {
   protected readonly auth = inject(AuthService);
   protected readonly pedidos = inject(PedidosSenhaService);
   private readonly router = inject(Router);
+  private readonly elemento = inject(ElementRef<HTMLElement>);
+
+  /** Qual submenu está aberto. */
+  protected readonly aberto = signal<Grupo | null>(null);
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /** O grupo da página atual fica marcado no menu. */
+  protected readonly grupoAtivo = computed<Grupo | null>(() => {
+    const url = this.url();
+    return (Object.keys(PAGINAS) as Grupo[]).find((g) => PAGINAS[g].some((p) => url.startsWith(p))) ?? null;
+  });
 
   constructor() {
-    // Quando a administradora entra, busca os pedidos de senha para mostrar no menu
+    // Quando o administrador entra, busca os pedidos de senha para mostrar no menu
     effect(() => {
       if (this.auth.administradora() && !this.auth.precisaTrocarSenha()) {
         untracked(() => this.pedidos.carregar());
       }
     });
+    // Mudou de página: fecha o submenu
+    effect(() => {
+      this.url();
+      untracked(() => this.aberto.set(null));
+    });
+  }
+
+  alternar(grupo: Grupo): void {
+    this.aberto.update((atual) => (atual === grupo ? null : grupo));
+  }
+
+  cliqueFora(evento: Event): void {
+    if (this.aberto() && !this.elemento.nativeElement.contains(evento.target as Node)) {
+      this.aberto.set(null);
+    }
   }
 
   sair(): void {

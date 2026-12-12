@@ -15,6 +15,11 @@ export const routes: Routes = [
     loadComponent: () => import('./paginas/inicio/inicio').then((m) => m.Inicio),
   },
   {
+    path: 'privacidade',
+    title: 'Privacidade' + sufixo,
+    loadComponent: () => import('./paginas/privacidade/privacidade').then((m) => m.Privacidade),
+  },
+  {
     path: 'login',
     title: 'Entrar' + sufixo,
     canActivate: [visitanteGuard],
@@ -76,7 +81,7 @@ export const routes: Routes = [
       },
       {
         path: 'contas',
-        title: 'Contas' + sufixo,
+        title: 'Contas do mês' + sufixo,
         loadComponent: () => import('./paginas/admin/contas/contas').then((m) => m.Contas),
       },
       {

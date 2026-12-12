@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe } from '../../../core/formatos';
 import { Apartamento, Aviso } from '../../../core/modelos';
@@ -17,6 +18,7 @@ import { ordenarLista } from '../../../core/ordenacao';
 })
 export class Avisos implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
 
   protected readonly avisos = signal<Aviso[]>([]);
   protected readonly apartamentos = signal<Apartamento[]>([]);
@@ -135,12 +137,13 @@ export class Avisos implements OnInit {
     });
   }
 
-  excluir(aviso: Aviso): void {
-    if (!confirm('Excluir este aviso?')) return;
+  async excluir(aviso: Aviso): Promise<void> {
+    if (!(await this.dialogo.confirmar('Excluir este aviso?'))) return;
     this.api.excluirAviso(aviso.id).subscribe({
       next: () => {
         this.avisos.update((lista) => lista.filter((a) => a.id !== aviso.id));
         if (this.editando()?.id === aviso.id) this.cancelarEdicao();
+        this.dialogo.sucesso('Aviso excluído');
       },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });

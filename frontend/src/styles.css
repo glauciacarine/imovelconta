@@ -893,3 +893,139 @@ a.conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
 .conta-luz--fixa .conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
 
 .faixa-visualizacao__botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Menu com submenus (Cobranças, Cadastros) ---------- */
+.submenu { position: relative; }
+.submenu__botao { display: inline-flex; align-items: center; gap: 6px; }
+.submenu__botao.ativo { color: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--cor-destaque); border-radius: 0; }
+.submenu__seta { font-size: 0.75rem; opacity: 0.8; transition: transform 0.15s; }
+.submenu--aberto .submenu__seta { transform: rotate(180deg); }
+.submenu__lista {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 20;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.menu .submenu__lista a {
+    color: var(--cor-texto);
+    padding: 9px 12px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.menu .submenu__lista a:hover { background: var(--cor-primaria-clara); color: var(--cor-primaria); }
+.menu .submenu__lista a.ativo { box-shadow: none; border-radius: 6px; color: var(--cor-primaria); background: var(--cor-primaria-clara); }
+
+@media (max-width: 760px) {
+    .submenu__lista { left: auto; right: 0; }
+}
+
+/* ---------- Janela de confirmação e avisos flutuantes ---------- */
+.janela-fundo {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(20, 35, 38, 0.45);
+}
+.janela {
+    width: 100%;
+    max-width: 420px;
+    padding: 22px;
+    background: #fff;
+    border-radius: var(--raio);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+.janela__texto { margin: 0 0 18px; font-size: 1.02rem; line-height: 1.5; }
+.janela__botoes { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.janela .botao--perigo-cheio { background: #b3261e; border-color: #b3261e; color: #fff; }
+.janela .botao--perigo-cheio:hover { background: #8f1d17; border-color: #8f1d17; }
+
+.avisos-flutuantes {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 110;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: calc(100vw - 32px);
+}
+.aviso-flutuante {
+    padding: 10px 16px;
+    border-radius: var(--raio);
+    background: var(--cor-escura);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    animation: aviso-entra 0.2s ease-out;
+}
+.aviso-flutuante--erro { background: #b3261e; }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.rodape a { color: inherit; }
+
+/* ---------- Tabelas viram cartões no celular ---------- */
+@media (max-width: 760px) {
+    .tabela-cartoes thead { display: none; }
+    .tabela-cartoes, .tabela-cartoes tbody, .tabela-cartoes tfoot, .tabela-cartoes tr, .tabela-cartoes td { display: block; width: 100%; }
+    .tabela-cartoes tr {
+        border: 1px solid var(--cor-borda);
+        border-radius: var(--raio);
+        padding: 8px 12px;
+        margin-bottom: 10px;
+        background: #fff;
+    }
+    .tabela-cartoes tfoot tr { background: var(--cor-primaria-clara); }
+    .tabela-cartoes td {
+        position: relative;
+        padding: 5px 0 5px 42% !important;
+        border: none !important;
+        text-align: right;
+        white-space: normal !important;
+        min-height: 28px;
+    }
+    .tabela-cartoes td::before {
+        content: attr(data-rotulo);
+        position: absolute;
+        left: 0;
+        top: 7px;
+        width: 40%;
+        color: var(--cor-texto-suave);
+        font-size: 0.82rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+    }
+    .tabela-cartoes td:not([data-rotulo]) { padding-left: 0 !important; }
+    .tabela-cartoes td:not([data-rotulo])::before { content: none; }
+    .tabela-cartoes td:empty { display: none; }
+    /* O primeiro campo (apto ou mês) vira o título do cartão */
+    .tabela-cartoes tbody td:first-child { font-size: 1.05rem; border-bottom: 1px solid var(--cor-borda) !important; padding-bottom: 8px !important; margin-bottom: 4px; }
+    .tabela-cartoes .pagamento { justify-content: flex-end; }
+    .tabela-cartoes td > .dica { display: block; }
+    .tabela-cartoes + .tabela-rolagem, .tabela-rolagem:has(> .tabela-cartoes) { overflow: visible; }
+}
+
+/* Páginas de texto (Privacidade) */
+.texto-longo { max-width: 760px; margin: 0 auto; line-height: 1.65; }
+.texto-longo h1 { margin-top: 0; }
+.texto-longo h2 { font-size: 1.15rem; margin: 26px 0 8px; }
+.texto-longo ul { padding-left: 22px; }
+.texto-longo li { margin-bottom: 6px; }
+.texto-centro { text-align: center; }

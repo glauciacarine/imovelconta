@@ -6,6 +6,7 @@ import { ColunaOrdenavel } from '../../../compartilhado/coluna-ordenavel';
 import { Icone } from '../../../compartilhado/icone';
 import { SenhaGerada } from '../../../compartilhado/senha-gerada';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataHoraPipe } from '../../../core/formatos';
 import { Apartamento, Morador, PedidoDeSenha } from '../../../core/modelos';
@@ -25,6 +26,7 @@ const PADRAO_LOGIN = /^[a-z0-9._-]{3,30}$/;
 })
 export class Moradores implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
   protected readonly pedidos = inject(PedidosSenhaService);
 
   protected readonly moradores = signal<Morador[]>([]);
@@ -88,8 +90,8 @@ export class Moradores implements OnInit {
 
   // ---------- Pedidos de nova senha ----------
 
-  gerarSenha(pedido: PedidoDeSenha): void {
-    if (!confirm(`Gerar uma senha provisória para ${pedido.nome}? A senha atual dela deixa de funcionar.`)) return;
+  async gerarSenha(pedido: PedidoDeSenha): Promise<void> {
+    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${pedido.nome}? A senha atual dela deixa de funcionar.`))) return;
     this.erroPedidos.set(null);
     this.pedidos.gerarSenhaProvisoria(pedido.usuario_id).subscribe({
       next: ({ senha }) => {
@@ -100,8 +102,8 @@ export class Moradores implements OnInit {
     });
   }
 
-  descartar(pedido: PedidoDeSenha): void {
-    if (!confirm(`Descartar o pedido de ${pedido.nome}? A senha dela continua a mesma.`)) return;
+  async descartar(pedido: PedidoDeSenha): Promise<void> {
+    if (!(await this.dialogo.confirmar(`Descartar o pedido de ${pedido.nome}? A senha dela continua a mesma.`))) return;
     this.pedidos.descartar(pedido).subscribe({
       error: (erro) => this.erroPedidos.set(mensagemDeErro(erro)),
     });
@@ -146,11 +148,11 @@ export class Moradores implements OnInit {
     });
   }
 
-  excluir(morador: Morador): void {
+  async excluir(morador: Morador): Promise<void> {
     const pergunta =
       `Excluir ${morador.nome} de vez? A pessoa não vai mais conseguir entrar, e isso não pode ser desfeito. ` +
       'Se for só por um tempo, prefira Desativar.';
-    if (!confirm(pergunta)) return;
+    if (!(await this.dialogo.confirmar(pergunta))) return;
 
     this.erroLista.set(null);
     this.api.excluirMorador(morador.id).subscribe({

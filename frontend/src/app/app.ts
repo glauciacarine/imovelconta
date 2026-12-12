@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
+
+import { Dialogos } from './compartilhado/dialogos';
 
 import { Topo } from './layout/topo';
 
@@ -7,7 +9,7 @@ import { Topo } from './layout/topo';
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Topo],
+  imports: [RouterOutlet, RouterLink, Topo, Dialogos],
   templateUrl: './app.html',
 })
 export class App {}

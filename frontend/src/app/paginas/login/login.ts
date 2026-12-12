@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Logotipo } from '../../compartilhado/logotipo';
 import { AuthService } from '../../core/auth.service';
@@ -9,7 +9,7 @@ import { mensagemDeErro } from '../../core/erros';
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, Logotipo],
+  imports: [ReactiveFormsModule, RouterLink, Logotipo],
   templateUrl: './login.html',
 })
 export class Login {

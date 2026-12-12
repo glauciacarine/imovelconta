@@ -103,7 +103,7 @@
       </div>
 
       <div class="tabela-rolagem">
-        <table class="tabela-resumo">
+        <table class="tabela-cartoes tabela-resumo">
           <thead>
             <tr>
               <th>{{ porApartamento() ? 'Mês' : 'Apto' }}</th>
@@ -121,12 +121,12 @@
           <tbody>
             @for (linha of rel.linhas; track linha.rotulo) {
               <tr>
-                <td><strong>{{ porApartamento() ? (linha.rotulo | mesBr) : linha.rotulo }}</strong></td>
+                <td [attr.data-rotulo]="porApartamento() ? 'Mês' : 'Apto'"><strong>{{ porApartamento() ? (linha.rotulo | mesBr) : linha.rotulo }}</strong></td>
                 @for (coluna of rel.colunas; track coluna) {
-                  <td>{{ linha.valores[coluna] | reais }}</td>
+                  <td [attr.data-rotulo]="nomeColuna[coluna]">{{ linha.valores[coluna] | reais }}</td>
                 }
-                <td><strong>{{ linha.total | reais }}</strong></td>
-                <td>
+                <td data-rotulo="Cobrança do mês"><strong>{{ linha.total | reais }}</strong></td>
+                <td data-rotulo="Em aberto">
                   @if (linha.emAberto) {
                     <span class="etiqueta etiqueta--alerta">{{ linha.emAberto | reais }}</span>
                   } @else if (linha.total) {
@@ -134,7 +134,7 @@
                   }
                 </td>
                 @if (rel.temInternet) {
-                  <td>
+                  <td data-rotulo="Internet">
                     @if (linha.internet !== null) {
                       {{ linha.internet | reais }}
                       @if (linha.internetAberto) {
@@ -147,7 +147,7 @@
                     }
                   </td>
                 }
-                <td>
+                <td data-rotulo="Luz">
                   @if (linha.luzId) {
                     <a class="nao-imprimir" [href]="api.enderecoDoPdf(linha.luzId)" target="_blank" rel="noopener">Ver PDF</a>
                     <span class="so-imprimir">Enviada</span>
@@ -162,12 +162,12 @@
             <tr>
               <td><strong>Total</strong></td>
               @for (coluna of rel.colunas; track coluna) {
-                <td><strong>{{ rel.totais[coluna] | reais }}</strong></td>
+                <td [attr.data-rotulo]="nomeColuna[coluna]"><strong>{{ rel.totais[coluna] | reais }}</strong></td>
               }
-              <td><strong>{{ rel.total | reais }}</strong></td>
-              <td><strong>{{ rel.emAberto | reais }}</strong></td>
+              <td data-rotulo="Cobrança do mês"><strong>{{ rel.total | reais }}</strong></td>
+              <td data-rotulo="Em aberto"><strong>{{ rel.emAberto | reais }}</strong></td>
               @if (rel.temInternet) {
-                <td><strong>{{ rel.internet | reais }}</strong></td>
+                <td data-rotulo="Internet"><strong>{{ rel.internet | reais }}</strong></td>
               }
               <td></td>
             </tr>
@@ -178,7 +178,7 @@
       @if (rel.detalhes.length) {
         <h3 class="relatorio__subtitulo">Cobranças</h3>
         <div class="tabela-rolagem">
-          <table class="tabela-resumo">
+          <table class="tabela-cartoes tabela-resumo">
             <thead>
               <tr>
                 <th>{{ porApartamento() ? 'Mês' : 'Apto' }}</th>
@@ -191,11 +191,11 @@
             <tbody>
               @for (d of rel.detalhes; track $index) {
                 <tr>
-                  <td>{{ porApartamento() ? (d.rotulo | mesBr) : d.rotulo }}</td>
-                  <td>{{ d.conta }}</td>
-                  <td>{{ d.vencimento | dataBr }}</td>
-                  <td>{{ d.valor | reais }}</td>
-                  <td>
+                  <td [attr.data-rotulo]="porApartamento() ? 'Mês' : 'Apto'">{{ porApartamento() ? (d.rotulo | mesBr) : d.rotulo }}</td>
+                  <td data-rotulo="Conta">{{ d.conta }}</td>
+                  <td data-rotulo="Vencimento">{{ d.vencimento | dataBr }}</td>
+                  <td data-rotulo="Valor">{{ d.valor | reais }}</td>
+                  <td data-rotulo="Situação">
                     @switch (d.situacao) {
                       @case ('paga') {
                         <span class="etiqueta etiqueta--sucesso">Paga</span>

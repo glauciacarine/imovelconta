@@ -20,7 +20,7 @@
     @if (painel.usuario.administrador) {
       <p>
         O que está pendente e os avisos publicados.
-        As cobranças ficam em <a routerLink="/admin/contas">Contas</a> e <a routerLink="/admin/historico">Histórico</a>.
+        As cobranças ficam em <a routerLink="/admin/contas">Contas do mês</a> e <a routerLink="/admin/historico">Histórico</a>.
       </p>
     } @else {
       <p>Aqui estão as informações do seu apartamento.</p>
@@ -203,7 +203,7 @@
         </p>
       }
       <div class="tabela-rolagem">
-        <table>
+        <table class="tabela-cartoes">
           <thead>
             <tr>
               <th>Conta</th>
@@ -218,21 +218,21 @@
           <tbody>
             @for (linha of historico(); track linha.chave) {
               <tr>
-                <td>
+                <td data-rotulo="Conta">
                   {{ linha.nome }}
                   <div class="dica">{{ linha.referencia | mesBr }}</div>
                 </td>
                 @if (variosApartamentos()) {
-                  <td>{{ linha.apartamento }}</td>
+                  <td data-rotulo="Apto">{{ linha.apartamento }}</td>
                 }
-                <td class="valor-contas">
+                <td data-rotulo="Valor" class="valor-contas">
                   <strong>{{ linha.valor | reais }}</strong>
                   @for (item of linha.itens; track item.id) {
                     <div class="dica">{{ item.tipo === 'agua' ? 'CORSAN' : item.tipo_nome }} {{ item.valor | reais }}</div>
                   }
                 </td>
-                <td>{{ linha.vencimento | dataBr }}</td>
-                <td>
+                <td data-rotulo="Vencimento">{{ linha.vencimento | dataBr }}</td>
+                <td data-rotulo="Situação">
                   @if (linha.paga) {
                     <span class="etiqueta etiqueta--sucesso">Paga</span>
                   } @else if (linha.aberto < linha.valor) {

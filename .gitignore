@@ -11,3 +11,10 @@ arquivos/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+
+# Testes
+.pytest_cache/
+
+# Dados para importar (planilhas antigas convertidas): nunca vão para o GitHub
+historico-*.json
+importacao/

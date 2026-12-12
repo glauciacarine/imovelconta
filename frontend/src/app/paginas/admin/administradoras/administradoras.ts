@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Icone } from '../../../compartilhado/icone';
 import { SenhaGerada } from '../../../compartilhado/senha-gerada';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { Administradora } from '../../../core/modelos';
 
@@ -16,6 +17,7 @@ import { Administradora } from '../../../core/modelos';
 })
 export class Administradoras implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
 
   protected readonly administradoras = signal<Administradora[]>([]);
   protected readonly senhaGerada = signal<{ nome: string; senha: string } | null>(null);
@@ -95,11 +97,11 @@ export class Administradoras implements OnInit {
     });
   }
 
-  alternar(administradora: Administradora): void {
+  async alternar(administradora: Administradora): Promise<void> {
     const pergunta = administradora.ativo
       ? `Desativar ${administradora.nome}? O acesso é cortado na hora.`
       : `Reativar ${administradora.nome}?`;
-    if (!confirm(pergunta)) return;
+    if (!(await this.dialogo.confirmar(pergunta))) return;
 
     this.api.alternarAdministradora(administradora.id).subscribe({
       next: (atualizada) => this.substituir(atualizada),
@@ -107,8 +109,8 @@ export class Administradoras implements OnInit {
     });
   }
 
-  novaSenha(administradora: Administradora): void {
-    if (!confirm(`Gerar uma senha provisória para ${administradora.nome}? A senha atual deixa de funcionar.`)) {
+  async novaSenha(administradora: Administradora): Promise<void> {
+    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${administradora.nome}? A senha atual deixa de funcionar.`))) {
       return;
     }
     this.api.senhaProvisoriaDeAdministradora(administradora.id).subscribe({

@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { SenhaGerada } from '../../../compartilhado/senha-gerada';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { numeroBr } from '../../../core/formatos';
 import { Apartamento, MoradorDetalhe } from '../../../core/modelos';
@@ -18,6 +19,7 @@ import { PedidosSenhaService } from '../../../core/pedidos-senha.service';
 })
 export class MoradorEditar implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
   private readonly router = inject(Router);
   private readonly pedidos = inject(PedidosSenhaService);
 
@@ -66,10 +68,10 @@ export class MoradorEditar implements OnInit {
     });
   }
 
-  gerarSenha(): void {
+  async gerarSenha(): Promise<void> {
     const morador = this.morador();
     if (!morador) return;
-    if (!confirm(`Gerar uma senha provisória para ${morador.nome}? A senha atual dela deixa de funcionar.`)) return;
+    if (!(await this.dialogo.confirmar(`Gerar uma senha provisória para ${morador.nome}? A senha atual dela deixa de funcionar.`))) return;
 
     this.erro.set(null);
     this.pedidos.gerarSenhaProvisoria(morador.id).subscribe({

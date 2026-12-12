@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ColunaOrdenavel } from '../../../compartilhado/coluna-ordenavel';
 import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
 import { Apartamento } from '../../../core/modelos';
@@ -39,6 +40,7 @@ function totalMensal(a: Apartamento): number | null {
 })
 export class Apartamentos implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
 
   protected readonly apartamentos = signal<Apartamento[]>([]);
   protected readonly carregando = signal(true);
@@ -131,13 +133,16 @@ export class Apartamentos implements OnInit {
     });
   }
 
-  excluir(apartamento: Apartamento): void {
-    if (!confirm(`Excluir o apartamento ${apartamento.numero}? Esta ação não pode ser desfeita.`)) {
+  async excluir(apartamento: Apartamento): Promise<void> {
+    if (!(await this.dialogo.confirmar(`Excluir o apartamento ${apartamento.numero}? Esta ação não pode ser desfeita.`))) {
       return;
     }
     this.erroLista.set(null);
     this.api.excluirApartamento(apartamento.id).subscribe({
-      next: () => this.apartamentos.update((lista) => lista.filter((a) => a.id !== apartamento.id)),
+      next: () => {
+        this.apartamentos.update((lista) => lista.filter((a) => a.id !== apartamento.id));
+        this.dialogo.sucesso(`Apartamento ${apartamento.numero} excluído`);
+      },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });
   }

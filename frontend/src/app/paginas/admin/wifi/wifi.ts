@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { mensagemDeErro } from '../../../core/erros';
 import { Apartamento, RedeWifi } from '../../../core/modelos';
 import { ordenarLista } from '../../../core/ordenacao';
@@ -16,6 +17,7 @@ import { ordenarLista } from '../../../core/ordenacao';
 })
 export class Wifi implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
 
   protected readonly redes = signal<RedeWifi[]>([]);
   protected readonly apartamentos = signal<Apartamento[]>([]);
@@ -115,13 +117,14 @@ export class Wifi implements OnInit {
     });
   }
 
-  excluir(rede: RedeWifi): void {
-    if (!confirm(`Excluir a rede "${rede.nome}"? Ela some do painel das moradoras.`)) return;
+  async excluir(rede: RedeWifi): Promise<void> {
+    if (!(await this.dialogo.confirmar(`Excluir a rede "${rede.nome}"? Ela deixa de aparecer para quem mora no apartamento.`))) return;
 
     this.api.excluirRede(rede.id).subscribe({
       next: () => {
         this.redes.update((lista) => lista.filter((r) => r.id !== rede.id));
         if (this.editando()?.id === rede.id) this.cancelar();
+        this.dialogo.sucesso('Rede excluída');
       },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });

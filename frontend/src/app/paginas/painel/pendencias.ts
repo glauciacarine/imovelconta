@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
+import { Dialogo } from '../../core/dialogo.service';
 import { faltaPagar, mesAnterior, semCentavos, vencimentoDoMes } from '../../core/cobranca';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
@@ -48,6 +49,7 @@ function somar(a: number, b: number): number {
 })
 export class Pendencias implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
   protected readonly pedidos = inject(PedidosSenhaService);
 
   protected readonly contas = signal<Conta[]>([]);
@@ -171,17 +173,23 @@ export class Pendencias implements OnInit {
       !this.pedidos.quantidade(),
   );
 
-  marcarMes(item: MesEmAberto): void {
-    if (!confirm(`Marcar como paga a cobrança de ${item.referencia.split('-').reverse().join('/')} do apartamento ${item.apartamento}?`)) return;
+  async marcarMes(item: MesEmAberto): Promise<void> {
+    if (!(await this.dialogo.confirmar(`Marcar como paga a cobrança de ${item.referencia.split('-').reverse().join('/')} do apartamento ${item.apartamento}?`))) return;
     this.api.marcarMesPago(item.referencia, item.apartamentoId, true).subscribe({
-      next: (atualizadas) => this.atualizar(atualizadas),
+      next: (atualizadas) => {
+        this.atualizar(atualizadas);
+        this.dialogo.sucesso(`Apto ${item.apartamento}: cobrança paga`);
+      },
       error: (erro) => this.erro.set(mensagemDeErro(erro)),
     });
   }
 
   marcarInternet(item: InternetEmAberto): void {
     this.api.marcarCobranca(item.cobranca.id, true).subscribe({
-      next: (atualizada) => this.atualizar([atualizada]),
+      next: (atualizada) => {
+        this.atualizar([atualizada]);
+        this.dialogo.sucesso(`Apto ${item.cobranca.apartamento_numero}: internet paga`);
+      },
       error: (erro) => this.erro.set(mensagemDeErro(erro)),
     });
   }

@@ -1,8 +1,8 @@
 <div class="cabecalho-pagina">
-  <h1>Contas</h1>
+  <h1>Contas do mês</h1>
   <p>
     Cada apartamento tem <strong>uma cobrança do mês</strong>: aluguel + água + condomínio + IPTU, paga de uma vez.
-    A internet é cobrada separada. A luz é só o PDF: a moradora paga direto à RGE.
+    A internet é cobrada separada. A luz é só o PDF: quem mora paga direto à RGE.
   </p>
 </div>
 
@@ -30,7 +30,7 @@
     </p>
 
     <div class="tabela-rolagem">
-      <table class="tabela-compacta tabela-resumo">
+      <table class="tabela-cartoes tabela-compacta tabela-resumo">
         <thead>
           <tr>
             <th>Apto</th>
@@ -47,7 +47,7 @@
         <tbody>
           @for (linha of resumo().linhas; track linha.apartamentoId) {
             <tr>
-              <td>
+              <td data-rotulo="Apto">
                 <strong>{{ linha.numero }}</strong>
                 @if (!linha.ativo) {
                   <span class="etiqueta etiqueta--neutra">Inativo</span>
@@ -56,19 +56,19 @@
                   <div class="dica">{{ linha.descricao }}</div>
                 }
               </td>
-              <td>{{ linha.pessoas | numeroBr }}</td>
-              <td class="valor-contas">{{ linha.valores.aluguel | reais }}</td>
-              <td class="valor-contas">
+              <td data-rotulo="Pessoas">{{ linha.pessoas | numeroBr }}</td>
+              <td data-rotulo="Aluguel" class="valor-contas">{{ linha.valores.aluguel | reais }}</td>
+              <td data-rotulo="Água" class="valor-contas">
                 @if (linha.valores.agua !== undefined) {
                   {{ linha.valores.agua | reais }}
                 } @else {
                   <span class="dica">–</span>
                 }
               </td>
-              <td class="valor-contas">{{ linha.valores.condominio | reais }}</td>
-              <td class="valor-contas">{{ linha.valores.iptu | reais }}</td>
-              <td class="valor-contas"><strong>{{ linha.totalMes | reais }}</strong></td>
-              <td>
+              <td data-rotulo="Cond." class="valor-contas">{{ linha.valores.condominio | reais }}</td>
+              <td data-rotulo="IPTU" class="valor-contas">{{ linha.valores.iptu | reais }}</td>
+              <td data-rotulo="Cobrança do mês" class="valor-contas"><strong>{{ linha.totalMes | reais }}</strong></td>
+              <td data-rotulo="Pagamento">
                 @if (linha.totalMes) {
                   <div class="pagamento">
                     @if (!linha.abertoMes) {
@@ -87,7 +87,7 @@
                   </div>
                 }
               </td>
-              <td>
+              <td data-rotulo="Internet">
                 @if (linha.internet; as internet) {
                   <div class="pagamento">
                     <span class="valor-contas">{{ internet.valor | reais }}</span>
@@ -110,17 +110,17 @@
         <tfoot>
           <tr>
             <td><strong>Total</strong></td>
-            <td>{{ resumo().pessoas | numeroBr }}</td>
+            <td data-rotulo="Pessoas">{{ resumo().pessoas | numeroBr }}</td>
             @for (coluna of colunasMes; track coluna) {
-              <td class="valor-contas"><strong>{{ resumo().totais[coluna] | reais }}</strong></td>
+              <td [attr.data-rotulo]="rotuloColuna[coluna]" class="valor-contas"><strong>{{ resumo().totais[coluna] | reais }}</strong></td>
             }
-            <td class="valor-contas"><strong>{{ resumo().totalMes | reais }}</strong></td>
-            <td>
+            <td data-rotulo="Cobrança do mês" class="valor-contas"><strong>{{ resumo().totalMes | reais }}</strong></td>
+            <td data-rotulo="Pagamento">
               @if (resumo().abertoMes) {
                 <span class="dica">Falta {{ resumo().abertoMes | reais }}</span>
               }
             </td>
-            <td class="valor-contas">
+            <td data-rotulo="Internet" class="valor-contas">
               <strong>{{ resumo().internet | reais }}</strong>
               @if (resumo().abertoInternet) {
                 <div class="dica">falta {{ resumo().abertoInternet | reais }}</div>

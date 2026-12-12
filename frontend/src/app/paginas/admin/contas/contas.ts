@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
+import { Dialogo } from '../../../core/dialogo.service';
 import { faltaPagar, mesAnterior, semCentavos, vencimentoDoMes } from '../../../core/cobranca';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
@@ -58,6 +59,7 @@ function somar(a: number, b: number): number {
 })
 export class Contas implements OnInit {
   protected readonly api = inject(ApiService);
+  protected readonly dialogo = inject(Dialogo);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly contas = signal<Conta[]>([]);
@@ -83,6 +85,7 @@ export class Contas implements OnInit {
   // ---------- Resumo do mês: a cobrança única de cada apartamento ----------
 
   protected readonly colunasMes = COLUNAS_MES;
+  protected readonly rotuloColuna: Record<ColunaMes, string> = { aluguel: 'Aluguel', agua: 'Água', condominio: 'Cond.', iptu: 'IPTU' };
   protected readonly vencimentoPadrao = vencimentoDoMes;
   protected readonly mesResumo = signal(mesAtual());
 
@@ -165,11 +168,14 @@ export class Contas implements OnInit {
   }
 
   /** Um clique marca (ou desmarca) aluguel, água, condomínio e IPTU juntos. */
-  marcarMes(linha: LinhaResumo): void {
+  async marcarMes(linha: LinhaResumo): Promise<void> {
     const pagar = linha.abertoMes > 0;
-    if (!pagar && !confirm(`Desfazer o pagamento da cobrança do mês do apartamento ${linha.numero}?`)) return;
+    if (!pagar && !(await this.dialogo.confirmar(`Desfazer o pagamento da cobrança do mês do apartamento ${linha.numero}?`))) return;
     this.api.marcarMesPago(this.mesResumo(), linha.apartamentoId, pagar).subscribe({
-      next: (atualizadas) => this.incluirContas(atualizadas),
+      next: (atualizadas) => {
+        this.incluirContas(atualizadas);
+        this.dialogo.sucesso(pagar ? `Apto ${linha.numero}: cobrança do mês paga` : `Apto ${linha.numero}: pagamento desfeito`);
+      },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });
   }
@@ -177,7 +183,10 @@ export class Contas implements OnInit {
   /** A internet tem o próprio pagamento. */
   marcarInternet(cobranca: Cobranca): void {
     this.api.marcarCobranca(cobranca.id, !cobranca.paga).subscribe({
-      next: (atualizada) => this.incluirContas([atualizada]),
+      next: (atualizada) => {
+        this.incluirContas([atualizada]);
+        this.dialogo.sucesso(`Apto ${cobranca.apartamento_numero}: internet ${cobranca.paga ? 'em aberto de novo' : 'paga'}`);
+      },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });
   }
@@ -397,16 +406,19 @@ export class Contas implements OnInit {
 
   // ---------- Contas lançadas ----------
 
-  excluir(conta: Conta): void {
+  async excluir(conta: Conta): Promise<void> {
     const algumaPaga = conta.cobrancas.some((c) => c.paga);
     const pdf = conta.tem_pdf ? ' O PDF também será apagado.' : '';
     const aviso = algumaPaga
       ? `Esta conta tem pagamentos marcados. Excluir mesmo assim?${pdf}`
       : `Excluir esta conta?${pdf}`;
-    if (!confirm(aviso)) return;
+    if (!(await this.dialogo.confirmar(aviso, { botao: 'Excluir' }))) return;
 
     this.api.excluirConta(conta.id).subscribe({
-      next: () => this.contas.update((lista) => lista.filter((c) => c.id !== conta.id)),
+      next: () => {
+        this.contas.update((lista) => lista.filter((c) => c.id !== conta.id));
+        this.dialogo.sucesso('Conta excluída');
+      },
       error: (erro) => this.erroLista.set(mensagemDeErro(erro)),
     });
   }

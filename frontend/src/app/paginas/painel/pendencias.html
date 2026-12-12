@@ -17,7 +17,7 @@
           <li>{{ tarefa }}</li>
         }
       </ul>
-      <p><a routerLink="/admin/contas" class="botao botao--pequeno botao--contorno">Ir para Contas</a></p>
+      <p><a routerLink="/admin/contas" class="botao botao--pequeno botao--contorno">Ir para Contas do mês</a></p>
     }
 
     @if (pedidos.quantidade()) {
@@ -41,18 +41,18 @@
         <span class="dica">· falta receber {{ faltaMes() | reais }}</span>
       </h3>
       <div class="tabela-rolagem">
-        <table class="tabela-compacta">
+        <table class="tabela-cartoes tabela-compacta">
           <thead>
             <tr><th>Mês</th><th>Apto</th><th>Cobrança</th><th>Falta</th><th>Vencimento</th><th></th></tr>
           </thead>
           <tbody>
             @for (item of mesesEmAberto(); track item.referencia + item.apartamentoId) {
               <tr>
-                <td>{{ item.referencia | mesBr }}</td>
-                <td><strong>{{ item.apartamento }}</strong></td>
-                <td>{{ item.total | reais }}</td>
-                <td><strong>{{ item.falta | reais }}</strong></td>
-                <td>
+                <td data-rotulo="Mês">{{ item.referencia | mesBr }}</td>
+                <td data-rotulo="Apto"><strong>{{ item.apartamento }}</strong></td>
+                <td data-rotulo="Cobrança">{{ item.total | reais }}</td>
+                <td data-rotulo="Falta"><strong>{{ item.falta | reais }}</strong></td>
+                <td data-rotulo="Vencimento">
                   {{ item.vencimento | dataBr }}
                   @if (item.vencida) {
                     <span class="etiqueta etiqueta--erro">Vencida</span>
@@ -74,17 +74,17 @@
         <span class="dica">· falta receber {{ faltaInternet() | reais }}</span>
       </h3>
       <div class="tabela-rolagem">
-        <table class="tabela-compacta">
+        <table class="tabela-cartoes tabela-compacta">
           <thead>
             <tr><th>Mês</th><th>Apto</th><th>Valor</th><th>Vencimento</th><th></th></tr>
           </thead>
           <tbody>
             @for (item of internetEmAberto(); track item.cobranca.id) {
               <tr>
-                <td>{{ item.referencia | mesBr }}</td>
-                <td><strong>{{ item.cobranca.apartamento_numero }}</strong></td>
-                <td>{{ item.cobranca.valor | reais }}</td>
-                <td>
+                <td data-rotulo="Mês">{{ item.referencia | mesBr }}</td>
+                <td data-rotulo="Apto"><strong>{{ item.cobranca.apartamento_numero }}</strong></td>
+                <td data-rotulo="Valor">{{ item.cobranca.valor | reais }}</td>
+                <td data-rotulo="Vencimento">
                   {{ item.vencimento | dataBr }}
                   @if (item.vencida) {
                     <span class="etiqueta etiqueta--erro">Vencida</span>

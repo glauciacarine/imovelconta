@@ -53,7 +53,7 @@ export class Historico implements OnInit {
     () => this.apartamentos().find((a) => a.id === this.apartamentoId()) ?? null,
   );
 
-  /** Moradoras atuais do apartamento (sem os administradores), para o cabeçalho. */
+  /** Moradores(as) atuais do apartamento (sem os administradores), para o cabeçalho. */
   protected readonly nomesMoradores = computed(() =>
     this.moradores()
       .filter((m) => m.apartamento_id === this.apartamentoId() && m.ativo && !m.administrador)
