@@ -1,28 +1,35 @@
-import { Conta } from '../../../core/modelos';
+import { faltaPagar, semCentavos, vencimentoDoMes } from '../../../core/cobranca';
+import { Conta, TIPOS_COBRANCA_DO_MES } from '../../../core/modelos';
 
 /**
  * Monta o histórico (por apartamento ou por mês) a partir das contas lançadas.
  * Fica separado da tela para poder ser testado e usado também na planilha.
  */
 
-/** Colunas de valores, na ordem da planilha de controle. A luz não entra: é só o PDF. */
-export const COLUNAS = ['aluguel', 'agua', 'condominio', 'iptu', 'internet'] as const;
+/**
+ * Colunas da cobrança do mês, na ordem da planilha de controle.
+ * A internet tem coluna e total separados; a luz não entra (é só o PDF).
+ */
+export const COLUNAS = ['aluguel', 'agua', 'condominio', 'iptu'] as const;
 export type Coluna = (typeof COLUNAS)[number];
+type Tipo = Coluna | 'internet';
 
 export const NOME_COLUNA: Record<Coluna, string> = {
   aluguel: 'Aluguel',
   agua: 'Água',
   condominio: 'Condomínio',
   iptu: 'IPTU',
-  internet: 'Internet',
 };
+const ORDEM_TIPOS: Tipo[] = [...COLUNAS, 'internet'];
 
 export interface Linha {
   rotulo: string; // o mês ("2026-12") ou o apartamento ("101")
   valores: Partial<Record<Coluna, number>>;
-  total: number;
+  total: number; // cobrança do mês, sem os centavos (a internet fica fora)
   pago: number;
   emAberto: number;
+  internet: number | null; // cobrada separada
+  internetAberto: number;
   luzId: number | null; // conta de luz do mês/apartamento, para abrir o PDF
 }
 
@@ -30,7 +37,7 @@ export type Situacao = 'paga' | 'aberta' | 'vencida';
 
 export interface Detalhe {
   rotulo: string; // mês ou apartamento, como na linha
-  tipo: Coluna;
+  tipo: Tipo;
   conta: string; // "Aluguel", "Água"...
   vencimento: string | null;
   valor: number;
@@ -42,9 +49,13 @@ export interface Relatorio {
   linhas: Linha[];
   colunas: Coluna[]; // só as que têm algum valor, para a tabela não ficar larga à toa
   totais: Partial<Record<Coluna, number>>;
-  total: number;
+  total: number; // cobranças do mês, sem os centavos
   pago: number;
   emAberto: number;
+  internet: number; // total separado da internet
+  internetPago: number;
+  internetAberto: number;
+  temInternet: boolean;
   detalhes: Detalhe[];
 }
 
@@ -81,10 +92,13 @@ export function montarRelatorio(
   const doApartamento = (numero: string | null) => !filtro.apartamento || numero === filtro.apartamento;
 
   const linhas = new Map<string, Linha>();
+  // Cobrança do mês (aluguel + água + condomínio + IPTU): soma e pago, para tirar os centavos no fim
+  const somaMes = new Map<Linha, number>();
+  const pagoMes = new Map<Linha, number>();
   const linha = (rotulo: string): Linha => {
     let atual = linhas.get(rotulo);
     if (!atual) {
-      atual = { rotulo, valores: {}, total: 0, pago: 0, emAberto: 0, luzId: null };
+      atual = { rotulo, valores: {}, total: 0, pago: 0, emAberto: 0, internet: null, internetAberto: 0, luzId: null };
       linhas.set(rotulo, atual);
     }
     return atual;
@@ -101,25 +115,32 @@ export function montarRelatorio(
       continue;
     }
 
-    const coluna = conta.tipo as Coluna;
-    if (!COLUNAS.includes(coluna)) continue;
+    const tipo = conta.tipo as Tipo;
+    if (!ORDEM_TIPOS.includes(tipo)) continue;
 
     for (const cobranca of conta.cobrancas) {
       if (!doApartamento(cobranca.apartamento_numero)) continue;
       const rotulo = porApartamento ? conta.referencia : cobranca.apartamento_numero;
       const atual = linha(rotulo);
-      atual.valores[coluna] = somar(atual.valores[coluna] ?? 0, cobranca.valor);
-      atual.total = somar(atual.total, cobranca.valor);
-      if (cobranca.paga) atual.pago = somar(atual.pago, cobranca.valor);
-      else atual.emAberto = somar(atual.emAberto, cobranca.valor);
+      if (tipo === 'internet') {
+        // internet: cobrada separada, com centavos, fora da soma da cobrança do mês
+        atual.internet = somar(atual.internet ?? 0, cobranca.valor);
+        if (!cobranca.paga) atual.internetAberto = somar(atual.internetAberto, cobranca.valor);
+      } else {
+        atual.valores[tipo] = somar(atual.valores[tipo] ?? 0, cobranca.valor);
+        somaMes.set(atual, somar(somaMes.get(atual) ?? 0, cobranca.valor));
+        if (cobranca.paga) pagoMes.set(atual, somar(pagoMes.get(atual) ?? 0, cobranca.valor));
+      }
 
+      // A água vence junto com a cobrança do mês (dia 5), e não na data da Corsan
+      const vencimento = tipo === 'agua' ? vencimentoDoMes(conta.referencia) : conta.vencimento;
       let situacao: Situacao = 'paga';
-      if (!cobranca.paga) situacao = conta.vencimento && conta.vencimento < hoje ? 'vencida' : 'aberta';
+      if (!cobranca.paga) situacao = vencimento && vencimento < hoje ? 'vencida' : 'aberta';
       detalhes.push({
         rotulo,
-        tipo: coluna,
+        tipo,
         conta: conta.tipo_nome,
-        vencimento: conta.vencimento,
+        vencimento,
         valor: cobranca.valor,
         situacao,
         pagaEm: cobranca.paga ? cobranca.paga_em : null,
@@ -127,10 +148,17 @@ export function montarRelatorio(
     }
   }
 
+  // A cobrança do mês entra sem os centavos (arredondada para baixo)
+  for (const [linhaMes, soma] of somaMes) {
+    linhaMes.total = semCentavos(soma);
+    linhaMes.emAberto = faltaPagar(linhaMes.total, pagoMes.get(linhaMes) ?? 0);
+    linhaMes.pago = somar(linhaMes.total, -linhaMes.emAberto);
+  }
+
   // Meses do mais antigo para o mais novo; apartamentos em ordem (101, 102... Cond)
   const comparar = (a: string, b: string) => ordem.compare(a, b);
   const ordenadas = [...linhas.values()].sort((a, b) => comparar(a.rotulo, b.rotulo));
-  detalhes.sort((a, b) => comparar(a.rotulo, b.rotulo) || COLUNAS.indexOf(a.tipo) - COLUNAS.indexOf(b.tipo));
+  detalhes.sort((a, b) => comparar(a.rotulo, b.rotulo) || ORDEM_TIPOS.indexOf(a.tipo) - ORDEM_TIPOS.indexOf(b.tipo));
 
   const totais: Partial<Record<Coluna, number>> = {};
   for (const l of ordenadas) {
@@ -147,6 +175,10 @@ export function montarRelatorio(
     total: ordenadas.reduce((s, l) => somar(s, l.total), 0),
     pago: ordenadas.reduce((s, l) => somar(s, l.pago), 0),
     emAberto: ordenadas.reduce((s, l) => somar(s, l.emAberto), 0),
+    internet: ordenadas.reduce((s, l) => somar(s, l.internet ?? 0), 0),
+    internetPago: ordenadas.reduce((s, l) => somar(s, somar(l.internet ?? 0, -l.internetAberto)), 0),
+    internetAberto: ordenadas.reduce((s, l) => somar(s, l.internetAberto), 0),
+    temInternet: ordenadas.some((l) => l.internet !== null),
     detalhes,
   };
 }
@@ -192,7 +224,11 @@ export function gerarCsv(relatorio: Relatorio, porApartamento: boolean, cabecalh
   const linhas: string[][] = cabecalho.map((texto) => [texto]);
   linhas.push([]);
 
-  linhas.push([rotulo, ...relatorio.colunas.map((c) => NOME_COLUNA[c]), 'Total', 'Pago', 'Em aberto', 'Conta de luz']);
+  const internet = relatorio.temInternet ? ['Internet', 'Internet em aberto'] : [];
+  linhas.push([
+    rotulo, ...relatorio.colunas.map((c) => NOME_COLUNA[c]),
+    'Cobrança do mês (sem centavos)', 'Pago', 'Em aberto', ...internet, 'Conta de luz',
+  ]);
   for (const l of relatorio.linhas) {
     linhas.push([
       formatarRotulo(l.rotulo),
@@ -200,6 +236,7 @@ export function gerarCsv(relatorio: Relatorio, porApartamento: boolean, cabecalh
       numeroExcel(l.total),
       numeroExcel(l.pago),
       numeroExcel(l.emAberto),
+      ...(relatorio.temInternet ? [numeroExcel(l.internet ?? undefined), numeroExcel(l.internetAberto)] : []),
       l.luzId ? 'Enviada' : '',
     ]);
   }
@@ -209,6 +246,7 @@ export function gerarCsv(relatorio: Relatorio, porApartamento: boolean, cabecalh
     numeroExcel(relatorio.total),
     numeroExcel(relatorio.pago),
     numeroExcel(relatorio.emAberto),
+    ...(relatorio.temInternet ? [numeroExcel(relatorio.internet), numeroExcel(relatorio.internetAberto)] : []),
     '',
   ]);
 

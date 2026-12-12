@@ -14,11 +14,22 @@
 
   <div class="cabecalho-pagina">
     <h1>Olá, {{ painel.usuario.nome }}!</h1>
-    <p>Aqui estão as informações do seu apartamento.</p>
+    @if (painel.usuario.administrador) {
+      <p>
+        O que está pendente e, abaixo, todos os apartamentos com as redes Wi-Fi, os itens emprestados e os avisos.
+        As cobranças ficam em <a routerLink="/admin/contas">Contas</a> e <a routerLink="/admin/historico">Histórico</a>.
+      </p>
+    } @else {
+      <p>Aqui estão as informações do seu apartamento.</p>
+    }
   </div>
 
+  @if (painel.usuario.administrador && !visualizando()) {
+    <app-pendencias />
+  }
+
   <section class="cartao">
-    <h2>{{ variosApartamentos() ? 'Seus apartamentos' : 'Seu apartamento' }}</h2>
+    <h2>{{ painel.usuario.administrador ? 'Apartamentos' : variosApartamentos() ? 'Seus apartamentos' : 'Seu apartamento' }}</h2>
     @if (painel.apartamentos.length) {
       @for (apartamento of painel.apartamentos; track apartamento.id) {
         <div class="apartamento-endereco">
@@ -114,6 +125,7 @@
                   @for (item of proximo.itens; track item.id; let ultimo = $last) {
                     {{ item.tipo === 'agua' ? 'CORSAN' : item.tipo_nome }} {{ item.valor | reais }}{{ ultimo ? '' : ' + ' }}
                   }
+                  (sem os centavos)
                 </span>
               }
               <span class="dica">
@@ -172,8 +184,11 @@
   @if (painel.contas.length) {
     <section class="cartao">
       <h2>Histórico de contas</h2>
-      @if (totalEmAberto()) {
-        <p class="dica">Total em aberto: <strong>{{ totalEmAberto() | reais }}</strong></p>
+      @if (emAbertoMes() || emAbertoInternet()) {
+        <p class="dica">
+          Em aberto: cobrança do mês <strong>{{ emAbertoMes() | reais }}</strong>
+          · internet <strong>{{ emAbertoInternet() | reais }}</strong>
+        </p>
       }
       <div class="tabela-rolagem">
         <table>

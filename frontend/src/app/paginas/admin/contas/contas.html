@@ -22,9 +22,8 @@
 
   @if (resumo().linhas.length) {
     <p class="dica">
-      @if (vencimentoDoMes()) {
-        Vencimento da cobrança do mês: <strong>{{ vencimentoDoMes() | dataBr }}</strong>.
-      }
+      Vencimento da cobrança do mês: <strong>{{ vencimentoDoMes() | dataBr }}</strong>.
+      A cobrança do mês é sem os centavos (arredondada para baixo).
       @if (!mesTemAgua()) {
         <span class="texto-alerta">A água deste mês ainda não foi lançada.</span>
       }
@@ -216,6 +215,7 @@
     <section class="cartao">
       <h2>1. Gerar cobranças do mês</h2>
       <p class="dica">
+        Escolha o mês de consumo (1 a 30): a cobrança vence no dia 5 do mês seguinte.
         Cria a cobrança do mês de cada apartamento (aluguel, condomínio e IPTU) e a internet, separada,
         com os valores cadastrados em Apartamentos. Clicar de novo no mesmo mês não duplica nada.
       </p>
@@ -285,10 +285,10 @@
               <li>Serviço básico <strong>{{ leitura.taxa | reais }}</strong></li>
               <li>Total <strong>{{ leitura.total | reais }}</strong></li>
             </ul>
-            @if (leitura.referencia_fatura && leitura.referencia_sugerida && leitura.referencia_fatura !== leitura.referencia_sugerida) {
+            @if (leitura.referencia_fatura) {
               <p class="dica">
-                A fatura é de {{ leitura.referencia_fatura | mesBr }} e vence em {{ leitura.vencimento | dataBr }}.
-                Coloquei no mês do vencimento ({{ leitura.referencia_sugerida | mesBr }}). Se for outro, mude o "Mês" abaixo.
+                Fatura de {{ leitura.referencia_fatura | mesBr }}: entra na cobrança de {{ leitura.referencia_fatura | mesBr }},
+                que vence em {{ vencimentoPadrao(leitura.referencia_fatura) | dataBr }}.
               </p>
             }
             @for (aviso of leitura.avisos; track aviso) {

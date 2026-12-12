@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 
 import { ApiService } from '../../../core/api.service';
+import { mesAnterior } from '../../../core/cobranca';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../../core/formatos';
 import { Apartamento, Conta, Morador } from '../../../core/modelos';
@@ -9,9 +10,8 @@ import { NOME_COLUNA, dataBr, gerarCsv, hojeIso, mesCurto, montarRelatorio } fro
 
 type Modo = 'apartamento' | 'mes';
 
-function mesAtual(): string {
-  return hojeIso().slice(0, 7);
-}
+/** Abre no mês anterior: em dezembro, a cobrança que importa é a de novembro (vence 05/12). */
+const mesAtual = mesAnterior;
 
 /**
  * Histórico e relatórios: um apartamento mês a mês, ou um mês com todos os apartamentos.

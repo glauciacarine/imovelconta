@@ -877,3 +877,10 @@ textarea.ng-invalid.ng-touched {
 .leitura-agua table { width: 100%; }
 .leitura-agua th, .leitura-agua td { padding: 5px 3px; font-size: 0.78rem; white-space: nowrap; }
 .leitura-agua th { font-size: 0.65rem; }
+.relatorio__totais-separado { border-style: dashed !important; }
+
+/* Pendências no painel do administrador */
+.pendencias__titulo { font-size: 1rem; margin: 18px 0 8px; }
+.pendencias__titulo:first-of-type { margin-top: 4px; }
+.pendencias__tarefas { margin: 0 0 8px; padding-left: 20px; }
+.pendencias__tarefas li { margin-bottom: 4px; }

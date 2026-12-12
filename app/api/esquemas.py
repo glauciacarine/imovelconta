@@ -290,7 +290,7 @@ class LeituraAgua(BaseModel):
     taxa: float | None  # serviço básico
     total: float | None
     referencia_fatura: str | None  # mês impresso na fatura ("AAAA-MM")
-    referencia_sugerida: str | None  # mês do vencimento: é nele que a cobrança entra
+    referencia_sugerida: str | None  # mês em que a água entra na cobrança (o da fatura)
     vencimento: date | None
     apartamentos_taxa: int  # entre quantos apartamentos a taxa é dividida
     total_moradores: float

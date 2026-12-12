@@ -5,7 +5,9 @@ import { Icone } from '../../compartilhado/icone';
 import { ApiService } from '../../core/api.service';
 import { mensagemDeErro } from '../../core/erros';
 import { DataBrPipe, MesBrPipe, ReaisPipe } from '../../core/formatos';
+import { faltaPagar, semCentavos, vencimentoDoMes } from '../../core/cobranca';
 import { ContaDoMorador, Painel, TIPOS_COBRANCA_DO_MES } from '../../core/modelos';
+import { Pendencias } from './pendencias';
 
 /** Cobrança única do mês de um apartamento: aluguel + água + condomínio + IPTU. */
 export interface CobrancaDoMes {
@@ -51,7 +53,7 @@ export interface ProximoPagamento {
 @Component({
   selector: 'app-painel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icone, DataBrPipe, MesBrPipe, ReaisPipe],
+  imports: [RouterLink, Icone, DataBrPipe, MesBrPipe, ReaisPipe, Pendencias],
   templateUrl: './painel.html',
 })
 export class PainelMorador implements OnInit {
@@ -80,6 +82,7 @@ export class PainelMorador implements OnInit {
   /** Cobranças do mês (aluguel + água + condomínio + IPTU), das mais recentes para as mais antigas. */
   protected readonly cobrancasDoMes = computed<CobrancaDoMes[]>(() => {
     const grupos = new Map<string, CobrancaDoMes>();
+    const pagos = new Map<CobrancaDoMes, number>(); // quanto de cada cobrança já foi pago
     for (const conta of this.dados()?.contas ?? []) {
       if (!TIPOS_COBRANCA_DO_MES.includes(conta.tipo)) continue;
       const chave = `${conta.referencia}|${conta.apartamento_numero}`;
@@ -89,16 +92,19 @@ export class PainelMorador implements OnInit {
         grupos.set(chave, grupo);
       }
       grupo.itens.push(conta);
-      grupo.total = somar(grupo.total, conta.valor);
-      if (!conta.paga) grupo.aberto = somar(grupo.aberto, conta.valor);
+      grupo.total = somar(grupo.total, conta.valor); // a soma com centavos; os centavos saem abaixo
+      if (conta.paga) pagos.set(grupo, somar(pagos.get(grupo) ?? 0, conta.valor));
     }
     // Ordem em que a moradora vê o detalhe: aluguel + água + IPTU + condomínio
     const ordem = ['aluguel', 'agua', 'iptu', 'condominio'];
     for (const grupo of grupos.values()) {
       grupo.itens.sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo));
-      // Um vencimento para o mês todo: o das cobranças geradas (o da água é o da Corsan)
+      // A cobrança do mês é sem os centavos (arredondada para baixo)
+      grupo.total = semCentavos(grupo.total);
+      grupo.aberto = faltaPagar(grupo.total, pagos.get(grupo) ?? 0);
+      // Um vencimento para o mês todo: o das cobranças geradas, ou o dia 5 do mês seguinte
       grupo.vencimento =
-        (grupo.itens.find((c) => c.tipo !== 'agua' && c.vencimento) ?? grupo.itens.find((c) => c.vencimento))?.vencimento ?? null;
+        grupo.itens.find((c) => c.tipo !== 'agua' && c.vencimento)?.vencimento ?? vencimentoDoMes(grupo.referencia);
     }
     return [...grupos.values()].sort((a, b) => b.referencia.localeCompare(a.referencia));
   });
@@ -173,9 +179,12 @@ export class PainelMorador implements OnInit {
     return cartoes;
   });
 
-  /** Soma do que ainda falta pagar. */
-  protected readonly totalEmAberto = computed(() =>
-    (this.dados()?.contas ?? []).filter((c) => !c.paga).reduce((soma, c) => somar(soma, c.valor), 0),
+  /** O que falta pagar das cobranças do mês (sem os centavos). A internet tem total separado. */
+  protected readonly emAbertoMes = computed(() =>
+    this.historico().filter((l) => l.nome !== 'Internet').reduce((soma, l) => somar(soma, l.aberto), 0),
+  );
+  protected readonly emAbertoInternet = computed(() =>
+    this.historico().filter((l) => l.nome === 'Internet').reduce((soma, l) => somar(soma, l.aberto), 0),
   );
 
   ngOnInit(): void {

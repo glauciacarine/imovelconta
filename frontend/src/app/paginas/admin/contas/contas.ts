@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 
 import { Icone } from '../../../compartilhado/icone';
 import { ApiService } from '../../../core/api.service';
+import { faltaPagar, mesAnterior, semCentavos, vencimentoDoMes } from '../../../core/cobranca';
 import { mensagemDeErro } from '../../../core/erros';
 import { DataBrPipe, MesBrPipe, NumeroBrPipe, ReaisPipe } from '../../../core/formatos';
 import { Apartamento, Cobranca, Conta, LeituraAgua, TIPOS_COBRANCA_DO_MES } from '../../../core/modelos';
@@ -27,17 +28,19 @@ interface LinhaResumo {
   ativo: boolean;
   pessoas: number | null;
   valores: Partial<Record<ColunaMes, number>>;
-  totalMes: number; // aluguel + água + condomínio + IPTU: a cobrança única
+  somaMes: number; // aluguel + água + condomínio + IPTU, com centavos
+  totalMes: number; // a cobrança única: a soma sem os centavos (arredondada para baixo)
+  pagoMes: number;
   abertoMes: number; // quanto da cobrança do mês falta pagar
   pagoEm: string | null; // quando a cobrança do mês foi paga
   internet: Cobranca | null; // cobrada separada
 }
 
-/** Mês atual no formato "AAAA-MM". Tudo de um mês (aluguel, água, luz...) fica no mesmo mês. */
-function mesAtual(): string {
-  const hoje = new Date();
-  return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
-}
+/**
+ * O mês da cobrança é o mês de consumo (1 a 30), que vence no dia 5 do mês seguinte.
+ * Por isso as telas já abrem no mês anterior: em dezembro, faz-se a cobrança de novembro.
+ */
+const mesAtual = mesAnterior;
 
 function ordenarContas(lista: Conta[]): Conta[] {
   return lista.sort((a, b) => b.referencia.localeCompare(a.referencia) || b.id - a.id);
@@ -80,6 +83,7 @@ export class Contas implements OnInit {
   // ---------- Resumo do mês: a cobrança única de cada apartamento ----------
 
   protected readonly colunasMes = COLUNAS_MES;
+  protected readonly vencimentoPadrao = vencimentoDoMes;
   protected readonly mesResumo = signal(mesAtual());
 
   protected readonly contasDoMes = computed(() => this.contas().filter((c) => c.referencia === this.mesResumo()));
@@ -103,7 +107,9 @@ export class Contas implements OnInit {
             ativo: apto?.ativo ?? true,
             pessoas: apto?.qtd_moradores ?? null,
             valores: {},
+            somaMes: 0,
             totalMes: 0,
+            pagoMes: 0,
             abertoMes: 0,
             pagoEm: null,
             internet: null,
@@ -116,14 +122,18 @@ export class Contas implements OnInit {
         } else if (TIPOS_COBRANCA_DO_MES.includes(conta.tipo)) {
           const coluna = conta.tipo as ColunaMes;
           linha.valores[coluna] = somar(linha.valores[coluna] ?? 0, cobranca.valor);
-          linha.totalMes = somar(linha.totalMes, cobranca.valor);
-          if (!cobranca.paga) linha.abertoMes = somar(linha.abertoMes, cobranca.valor);
-          else if (cobranca.paga_em && (!linha.pagoEm || cobranca.paga_em > linha.pagoEm)) linha.pagoEm = cobranca.paga_em;
+          linha.somaMes = somar(linha.somaMes, cobranca.valor);
+          if (cobranca.paga) linha.pagoMes = somar(linha.pagoMes, cobranca.valor);
+          if (cobranca.paga_em && (!linha.pagoEm || cobranca.paga_em > linha.pagoEm)) linha.pagoEm = cobranca.paga_em;
           if (conta.tipo === 'agua') linha.pessoas = cobranca.qtd_moradores; // o número usado na divisão
         }
       }
     }
 
+    for (const linha of linhas.values()) {
+      linha.totalMes = semCentavos(linha.somaMes);
+      linha.abertoMes = faltaPagar(linha.totalMes, linha.pagoMes);
+    }
     const ordenadas = ordenarLista([...linhas.values()], (l) => l.numero, 'asc');
     const totais: Partial<Record<ColunaMes, number>> = {};
     for (const linha of ordenadas) {
@@ -143,10 +153,10 @@ export class Contas implements OnInit {
     };
   });
 
-  /** Vencimento da cobrança do mês: o das cobranças geradas (o da água é o da Corsan). */
+  /** Vencimento da cobrança do mês: o das cobranças geradas, ou o dia 5 do mês seguinte. */
   protected readonly vencimentoDoMes = computed(() => {
-    const doMes = this.contasDoMes().filter((c) => TIPOS_COBRANCA_DO_MES.includes(c.tipo));
-    return (doMes.find((c) => c.tipo !== 'agua' && c.vencimento) ?? doMes.find((c) => c.vencimento))?.vencimento ?? null;
+    const gerada = this.contasDoMes().find((c) => TIPOS_COBRANCA_DO_MES.includes(c.tipo) && c.tipo !== 'agua' && c.vencimento);
+    return gerada?.vencimento ?? vencimentoDoMes(this.mesResumo());
   });
 
   escolherMesResumo(evento: Event): void {
@@ -176,8 +186,15 @@ export class Contas implements OnInit {
 
   protected readonly formMes = this.fb.group({
     referencia: [mesAtual(), Validators.required],
-    vencimento: [''],
+    vencimento: [vencimentoDoMes(mesAtual())], // dia 5 do mês seguinte
   });
+
+  constructor() {
+    // Mudou o mês: o vencimento acompanha (dia 5 do mês seguinte)
+    this.formMes.controls.referencia.valueChanges.subscribe((referencia) => {
+      if (referencia) this.formMes.controls.vencimento.setValue(vencimentoDoMes(referencia));
+    });
+  }
   protected readonly gerando = signal(false);
   protected readonly resultadoGerar = signal<string | null>(null);
   protected readonly erroGerar = signal<string | null>(null);

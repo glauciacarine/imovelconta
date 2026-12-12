@@ -23,6 +23,7 @@ from app.regras import (
     ler_tipo_conta,
     ler_valor_em_centavos,
     ler_vencimento,
+    vencimento_do_mes,
 )
 
 # Rotas só da administração
@@ -242,7 +243,8 @@ async def ler_agua(arquivo: UploadFile = File(...), db: Session = Depends(get_db
         "taxa": _reais(lido["taxa"]),
         "total": _reais(lido["total"]),
         "referencia_fatura": lido["referencia"],
-        "referencia_sugerida": f"{vencimento.year}-{vencimento.month:02d}" if vencimento else None,
+        # O mês da fatura (consumo de 1 a 30) é o mês da cobrança; ela vence no dia 5 do mês seguinte
+        "referencia_sugerida": lido["referencia"],
         "vencimento": vencimento,
         "apartamentos_taxa": sum(1 for a in apartamentos if a.divide_taxa_agua),
         "total_moradores": sum(a.qtd_moradores or 0 for a in apartamentos if (a.qtd_moradores or 0) > 0),
@@ -336,6 +338,8 @@ def gerar_cobrancas_do_mes(dados: esquemas.GerarMes, db: Session = Depends(get_d
     data_vencimento, mensagem = ler_vencimento(dados.vencimento)
     if mensagem:
         erro(mensagem)
+    if data_vencimento is None:
+        data_vencimento = vencimento_do_mes(referencia)  # dia 5 do mês seguinte
 
     apartamentos = sorted(
         db.query(Apartamento).filter(Apartamento.ativo == True).all(),  # noqa: E712

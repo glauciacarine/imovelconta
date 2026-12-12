@@ -445,3 +445,12 @@ def dividir_conta_de_agua(
         taxa = parte_taxa if apartamento.divide_taxa_agua else 0
         partes.append((apartamento, taxa, valor - taxa))
     return partes, None
+
+
+def vencimento_do_mes(referencia: str) -> date:
+    """A cobrança de um mês (consumo de 1 a 30) vence no dia 5 do mês seguinte.
+
+    Ex.: referência "2026-11" (novembro) → 05/12/2026.
+    """
+    ano, mes = (int(x) for x in referencia.split("-"))
+    return date(ano + 1, 1, 5) if mes == 12 else date(ano, mes + 1, 5)
