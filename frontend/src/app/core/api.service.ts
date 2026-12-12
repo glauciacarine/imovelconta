@@ -228,8 +228,9 @@ export class ApiService {
   }
 
   /** Endereço do PDF (serve para a administração e para a moradora). */
-  enderecoDoPdf(contaId: number): string {
-    return `/api/contas/${contaId}/pdf`;
+  /** Endereço do PDF. Com baixar=true, o navegador salva o arquivo em vez de abrir. */
+  enderecoDoPdf(contaId: number, baixar = false): string {
+    return `/api/contas/${contaId}/pdf${baixar ? '?baixar=true' : ''}`;
   }
 
   // ---------- Administradoras ----------

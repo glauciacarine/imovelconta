@@ -884,3 +884,12 @@ textarea.ng-invalid.ng-touched {
 .pendencias__titulo:first-of-type { margin-top: 4px; }
 .pendencias__tarefas { margin: 0 0 8px; padding-left: 20px; }
 .pendencias__tarefas li { margin-bottom: 4px; }
+
+/* Conta de luz: botões Abrir e Baixar */
+.conta-luz__botoes { flex: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+a.conta-luz__acao { text-decoration: none; color: var(--cor-primaria); }
+a.conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
+.conta-luz--fixa:hover .conta-luz__acao { background: none; color: var(--cor-primaria); }
+.conta-luz--fixa .conta-luz__acao:hover { background: var(--cor-primaria); color: #fff; }
+
+.faixa-visualizacao__botoes { display: flex; flex-wrap: wrap; gap: 8px; }

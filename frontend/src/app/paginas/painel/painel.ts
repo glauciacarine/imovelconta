@@ -71,11 +71,6 @@ export class PainelMorador implements OnInit {
   /** Qual botão de copiar do Wi-Fi acabou de ser usado (ex.: "rede-3"). */
   protected readonly wifiCopiado = signal<string | null>(null);
 
-  /** Só os apartamentos que têm itens emprestados. */
-  protected readonly apartamentosComItens = computed(
-    () => this.dados()?.apartamentos.filter((a) => a.itens.length > 0) ?? [],
-  );
-
   /** Mostra o número do apartamento nas contas só quando a pessoa tem mais de um. */
   protected readonly variosApartamentos = computed(() => (this.dados()?.apartamentos.length ?? 0) > 1);
 

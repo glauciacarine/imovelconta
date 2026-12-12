@@ -34,12 +34,9 @@ def painel_de_outra_pessoa(usuario_id: int, db: Session = Depends(get_db)):
 
 def montar_painel(db: Session, usuario: Usuario) -> dict:
     if usuario.administrador:
-        # O administrador não precisa morar no prédio: vê todos os apartamentos ativos,
-        # com as redes Wi-Fi, os itens e os avisos. As cobranças ficam em Contas e Histórico.
-        apartamentos = sorted(
-            db.query(Apartamento).filter(Apartamento.ativo == True).all(),  # noqa: E712
-            key=lambda a: chave_numero(a.numero),
-        )
+        # O administrador não precisa morar no prédio. O painel dele mostra as
+        # pendências (calculadas na tela, a partir das contas) e todos os avisos.
+        apartamentos = []
     else:
         apartamentos = sorted(
             db.query(Apartamento)
@@ -49,12 +46,13 @@ def montar_painel(db: Session, usuario: Usuario) -> dict:
             key=lambda a: chave_numero(a.numero),
         )
 
-    # Avisos visíveis: os gerais e os do(s) apartamento(s) da pessoa
+    # Avisos visíveis: os gerais e os do(s) apartamento(s) da pessoa (o administrador vê todos)
     ids = [a.id for a in apartamentos]
+    avisos = db.query(Aviso).filter(Aviso.visivel == True)  # noqa: E712
+    if not usuario.administrador:
+        avisos = avisos.filter(or_(Aviso.apartamento_id.is_(None), Aviso.apartamento_id.in_(ids)))
     avisos = (
-        db.query(Aviso)
-        .filter(Aviso.visivel == True)  # noqa: E712
-        .filter(or_(Aviso.apartamento_id.is_(None), Aviso.apartamento_id.in_(ids)))
+        avisos
         .order_by(Aviso.posicao, Aviso.id.desc())
         .all()
     )

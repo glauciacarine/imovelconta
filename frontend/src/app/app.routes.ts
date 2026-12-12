@@ -27,6 +27,12 @@ export const routes: Routes = [
     loadComponent: () => import('./paginas/painel/painel').then((m) => m.PainelMorador),
   },
   {
+    path: 'itens',
+    title: 'Itens emprestados' + sufixo,
+    canActivate: [logadoGuard],
+    loadComponent: () => import('./paginas/itens/itens').then((m) => m.ItensEmprestados),
+  },
+  {
     path: 'trocar-senha',
     title: 'Trocar senha' + sufixo,
     canActivate: [trocaDeSenhaGuard],
@@ -57,6 +63,11 @@ export const routes: Routes = [
         path: 'moradores/:id/painel',
         title: 'Painel do(a) morador(a)' + sufixo,
         loadComponent: () => import('./paginas/painel/painel').then((m) => m.PainelMorador),
+      },
+      {
+        path: 'moradores/:id/itens',
+        title: 'Itens emprestados' + sufixo,
+        loadComponent: () => import('./paginas/itens/itens').then((m) => m.ItensEmprestados),
       },
       {
         path: 'moradores/:id',

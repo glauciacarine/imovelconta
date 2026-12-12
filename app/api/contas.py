@@ -453,7 +453,12 @@ def excluir(conta_id: int, db: Session = Depends(get_db)):
 
 
 @router_pdf.get("/{conta_id}/pdf")
-def baixar_pdf(conta_id: int, usuario: Usuario = Depends(usuario_da_api), db: Session = Depends(get_db)):
+def baixar_pdf(
+    conta_id: int,
+    baixar: bool = False,  # ?baixar=true: salva o arquivo em vez de abrir no navegador
+    usuario: Usuario = Depends(usuario_da_api),
+    db: Session = Depends(get_db),
+):
     conta = _buscar(db, conta_id)
 
     if not usuario.administrador:
@@ -473,9 +478,13 @@ def baixar_pdf(conta_id: int, usuario: Usuario = Depends(usuario_da_api), db: Se
     if not caminho.is_file():
         erro("O PDF desta conta não foi encontrado no servidor.", 404)
 
+    if conta.tipo == "energia" and conta.apartamento:
+        nome = f"conta-luz-RGE-apto-{conta.apartamento.numero}-{conta.referencia}.pdf"
+    else:
+        nome = f"conta-{conta.tipo}-{conta.referencia}.pdf"
     return FileResponse(
         caminho,
         media_type="application/pdf",
-        filename=f"{conta.tipo}-{conta.referencia}.pdf",
-        content_disposition_type="inline",  # abre no navegador; dá para baixar de lá
+        filename=nome,
+        content_disposition_type="attachment" if baixar else "inline",
     )

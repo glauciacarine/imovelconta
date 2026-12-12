@@ -9,6 +9,9 @@
       @if (auth.usuario(); as usuario) {
         @if (!usuario.trocar_senha) {
           <a routerLink="/painel" routerLinkActive="ativo">Painel</a>
+          @if (!usuario.administrador) {
+            <a routerLink="/itens" routerLinkActive="ativo">Itens emprestados</a>
+          }
 
           @if (usuario.administrador) {
             <a routerLink="/admin/apartamentos" routerLinkActive="ativo">Apartamentos</a>

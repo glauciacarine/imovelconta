@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** Ícones do sistema (lápis, lixeira, raio da luz, documento, casa do aluguel e wi-fi da internet). */
+/** Ícones do sistema (lápis, lixeira, raio da luz, documento, baixar, casa do aluguel e wi-fi da internet). */
 @Component({
   selector: 'app-icone',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +45,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
           <path d="M12 19.5h.01" />
         </svg>
       }
+      @case ('baixar') {
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12" />
+          <path d="m7 10 5 5 5-5" />
+          <path d="M5 21h14" />
+        </svg>
+      }
       @case ('excluir') {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -60,5 +68,5 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   styles: `:host { display: contents; }`,
 })
 export class Icone {
-  readonly nome = input.required<'editar' | 'excluir' | 'raio' | 'documento' | 'casa' | 'wifi'>();
+  readonly nome = input.required<'editar' | 'excluir' | 'raio' | 'documento' | 'casa' | 'wifi' | 'baixar'>();
 }
