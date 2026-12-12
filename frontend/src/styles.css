@@ -805,3 +805,56 @@ textarea.ng-invalid.ng-touched {
     width: max-content;
     max-width: 22rem;
 }
+/* ---------- Histórico e relatórios ---------- */
+
+.abas-historico { display: flex; gap: 4px; border-bottom: 1px solid var(--cor-borda); margin-bottom: 16px; }
+.aba-historico {
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 8px 14px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--cor-texto-suave);
+    cursor: pointer;
+}
+.aba-historico:hover { color: var(--cor-primaria); }
+.aba-historico.ativa { color: var(--cor-primaria); border-bottom-color: var(--cor-primaria); }
+
+.filtros-historico { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.filtros-historico .campo { margin-bottom: 0; min-width: 0; }
+.filtros-historico select, .filtros-historico input { width: auto; min-width: 150px; }
+.filtros-historico > .botao { margin-bottom: 2px; }
+.filtros-historico__acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.botao:disabled { opacity: 0.5; cursor: default; }
+
+.relatorio { margin-top: 20px; }
+.relatorio__cabecalho h2 { margin: 0 0 4px; }
+.relatorio__cabecalho p { margin: 0; }
+.relatorio__totais { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.relatorio__totais > div {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 16px;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    min-width: 140px;
+}
+.relatorio__totais strong { font-size: 1.15rem; }
+.relatorio__subtitulo { margin: 24px 0 8px; }
+.texto-alerta { color: var(--cor-alerta); }
+
+.so-imprimir { display: none; }
+
+/* Impressão / "Salvar como PDF": só o relatório, sem menu, botões e rodapé */
+@media print {
+    .topo, .rodape, .nao-imprimir { display: none !important; }
+    .so-imprimir { display: inline; }
+    p.so-imprimir { display: block; }
+    body, .conteudo { background: #fff; padding: 0; }
+    .relatorio { margin: 0; border: none; box-shadow: none; padding: 0; }
+    .tabela-rolagem { overflow: visible; }
+    .tabela-resumo td, .tabela-resumo th { padding: 4px 6px; font-size: 10pt; }
+    .etiqueta { background: none !important; padding: 0; }
+    tr { break-inside: avoid; }
+}

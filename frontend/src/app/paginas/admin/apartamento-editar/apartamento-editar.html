@@ -1,6 +1,11 @@
 <div class="cabecalho-pagina">
   <h1>Editar apartamento {{ apartamento()?.numero }}</h1>
-  <p><a routerLink="/admin/apartamentos">← Voltar para apartamentos</a></p>
+  <p>
+    <a routerLink="/admin/apartamentos">← Voltar para apartamentos</a>
+    @if (apartamento(); as apto) {
+      · <a routerLink="/admin/historico" [queryParams]="{ apto: apto.id }">Ver histórico de contas</a>
+    }
+  </p>
 </div>
 
 <section class="cartao cartao--estreito">
